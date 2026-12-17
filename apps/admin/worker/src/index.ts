@@ -109,9 +109,15 @@ async function cachedExternalSeries(
 
   // `caches.default` is a Workers global; cast past the DOM CacheStorage type.
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`https://metrics.internal/v${cacheVersion}/site/${site.id}?from=${from}&to=${to}`);
+  // `s2` = the { series, issues } shape. Entries cached by older deploys hold a
+  // bare DailyMetric[] under the old key; reading one as this shape crashed
+  // every request with a 500 until it aged out.
+  const key = new Request(`https://metrics.internal/s2/v${cacheVersion}/site/${site.id}?from=${from}&to=${to}`);
   const hit = await cache.match(key);
-  if (hit) return (await hit.json()) as ExternalSeries;
+  if (hit) {
+    const cached = (await hit.json()) as ExternalSeries | DailyMetric[];
+    if (!Array.isArray(cached)) return cached;
+  }
 
   const series = await fetchExternalSeries(env, site, from, to);
   // Don't pin a failed pull for 24h: retry on the next load once it's fixed.
