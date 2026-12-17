@@ -7,6 +7,7 @@ import {
   externalConfigured,
   type ProviderEnv,
   type DailyMetric,
+  type ExternalSeries,
 } from "./providers";
 
 type Bindings = ProviderEnv & {
@@ -33,6 +34,8 @@ function getPeriodDates(period: string) {
   let startDate: Date;
   let prevStartDate: Date;
   let prevEndDate: Date;
+  // Last day of the period: today, except "lm" which ends with last month.
+  let endDate = now;
 
   switch (period) {
     case "7d":
@@ -47,6 +50,7 @@ function getPeriodDates(period: string) {
       break;
     case "lm":
       startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      endDate = new Date(now.getFullYear(), now.getMonth(), 0);
       prevStartDate = new Date(now.getFullYear(), now.getMonth() - 2, 1);
       prevEndDate = new Date(now.getFullYear(), now.getMonth() - 1, 0);
       break;
@@ -59,15 +63,22 @@ function getPeriodDates(period: string) {
     default:
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       prevStartDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      prevEndDate = new Date(now.getFullYear(), now.getMonth(), 0);
+      // Same elapsed days of last month (capped at its end), so a partial month
+      // isn't compared with a full one and MoM doesn't always read as a drop.
+      prevEndDate = new Date(
+        Math.min(
+          prevStartDate.getTime() + (now.getTime() - startDate.getTime()),
+          new Date(now.getFullYear(), now.getMonth(), 0).getTime()
+        )
+      );
   }
 
   const yearAgoStartDate = new Date(startDate);
   yearAgoStartDate.setFullYear(yearAgoStartDate.getFullYear() - 1);
-  const yearAgoEndDate = new Date(now);
+  const yearAgoEndDate = new Date(endDate);
   yearAgoEndDate.setFullYear(yearAgoEndDate.getFullYear() - 1);
 
-  return { now, startDate, prevStartDate, prevEndDate, yearAgoStartDate, yearAgoEndDate };
+  return { now, startDate, endDate, prevStartDate, prevEndDate, yearAgoStartDate, yearAgoEndDate };
 }
 
 type PeriodDates = ReturnType<typeof getPeriodDates>;
@@ -93,17 +104,18 @@ async function cachedExternalSeries(
   site: Site,
   from: string,
   to: string
-): Promise<DailyMetric[] | null> {
+): Promise<ExternalSeries | null> {
   if (!externalConfigured(env)) return null;
 
   // `caches.default` is a Workers global; cast past the DOM CacheStorage type.
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(`https://metrics.internal/v${cacheVersion}/site/${site.id}?from=${from}&to=${to}`);
   const hit = await cache.match(key);
-  if (hit) return (await hit.json()) as DailyMetric[];
+  if (hit) return (await hit.json()) as ExternalSeries;
 
   const series = await fetchExternalSeries(env, site, from, to);
-  if (series) {
+  // Don't pin a failed pull for 24h: retry on the next load once it's fixed.
+  if (series && series.issues.every((i) => !i.includes("HTTP"))) {
     const res = new Response(JSON.stringify(series), {
       headers: { "Content-Type": "application/json", "Cache-Control": "max-age=86400" },
     });
@@ -117,9 +129,17 @@ async function loadSeries(
   site: Site,
   from: string,
   to: string
-): Promise<DailyMetric[]> {
+): Promise<ExternalSeries> {
   const external = await cachedExternalSeries(c.env, c.executionCtx, site, from, to);
-  return external ?? [];
+  return external ?? { series: [], issues: ["No GA4/GSC/Adtraction credentials set on the admin worker"] };
+}
+
+/** Real data health for the status dot, instead of a hand-set registry flag. */
+function healthOf(issues: string[]): "healthy" | "warning" | "error" {
+  if (issues.some((i) => i.includes("HTTP") || i.includes("credentials") || i.includes("access token"))) {
+    return "error";
+  }
+  return issues.length > 0 ? "warning" : "healthy";
 }
 
 // ---------------------------------------------------------------------------
@@ -167,8 +187,15 @@ function sumRange(series: DailyMetric[], from: Date, to: Date) {
 
 const pctChange = (curr: number, base: number) => (base ? ((curr - base) / base) * 100 : 0);
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAYS_PER_MONTH = 365.25 / 12;
+
 function computeMetrics(series: DailyMetric[], dates: PeriodDates, costMonthly: number) {
-  const current = sumRange(series, dates.startDate, dates.now);
+  const current = sumRange(series, dates.startDate, dates.endDate);
+  // Running cost for the days actually in the period (a 7-day view carries a
+  // week of cost, YTD carries the year so far), not one flat month.
+  const periodDays = Math.max(1, Math.floor((dates.endDate.getTime() - dates.startDate.getTime()) / DAY_MS) + 1);
+  const cost = (costMonthly * periodDays) / DAYS_PER_MONTH;
   const prev = sumRange(series, dates.prevStartDate, dates.prevEndDate);
   const yearAgo = sumRange(series, dates.yearAgoStartDate, dates.yearAgoEndDate);
 
@@ -190,7 +217,8 @@ function computeMetrics(series: DailyMetric[], dates: PeriodDates, costMonthly: 
     pendingRevenue: current.revenuePending,
     ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
     rpc: clicks > 0 ? revenue / clicks : 0,
-    profit: revenue - costMonthly,
+    cost,
+    profit: revenue - cost,
     // ── Mid-funnel (GA4 + GSC) ──────────────────────────────────────────────
     organicClicks: current.organicClicks,
     sessions: current.sessions,
@@ -261,8 +289,13 @@ app.get("/api/sites", async (c) => {
 
   const sitesWithMetrics = await Promise.all(
     allSites.map(async (site) => {
-      const series = await loadSeries(c, site, from, to);
-      return { ...site, metrics: computeMetrics(series, dates, site.costMonthly) };
+      const { series, issues } = await loadSeries(c, site, from, to);
+      return {
+        ...site,
+        status: healthOf(issues),
+        issues,
+        metrics: computeMetrics(series, dates, site.costMonthly),
+      };
     })
   );
 
@@ -325,7 +358,7 @@ app.get("/api/sites", async (c) => {
         },
       },
     },
-    period: { start: formatDate(dates.startDate), end: to },
+    period: { start: formatDate(dates.startDate), end: formatDate(dates.endDate) },
   });
 });
 
@@ -338,8 +371,8 @@ app.get("/api/sites/:id", async (c) => {
   const site = SITES.find((s) => s.id === siteId);
   if (!site) return c.json({ error: "Site not found" }, 404);
 
-  const series = await loadSeries(c, site, windowStart(dates), formatDate(dates.now));
-  return c.json({ metrics: computeMetrics(series, dates, site.costMonthly) });
+  const { series, issues } = await loadSeries(c, site, windowStart(dates), formatDate(dates.now));
+  return c.json({ issues, metrics: computeMetrics(series, dates, site.costMonthly) });
 });
 
 // Daily series for the per-site sparkline view.
@@ -352,7 +385,7 @@ app.get("/api/sites/:id/metrics", async (c) => {
 
   const now = new Date();
   const from = formatDate(new Date(now.getTime() - days * 24 * 60 * 60 * 1000));
-  const series = await loadSeries(c, site, from, formatDate(now));
+  const { series } = await loadSeries(c, site, from, formatDate(now));
 
   return c.json({
     siteId,

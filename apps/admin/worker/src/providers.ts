@@ -42,7 +42,7 @@ export interface DailyMetric {
   // (position is an impressions-weighted mean, never a plain sum/average).
   position: number;
   // Search Console organic clicks (SERP → site). Distinct from `clicks`, which
-  // is the GA4 affiliate_click count (site → advertiser). Lets the dashboard
+  // is the GA4 conversion count: affiliate_click + generate_lead (site → money). Lets the dashboard
   // separate "did they click into us" from "did they click out to a partner".
   organicClicks: number;
   // GA4 funnel building blocks. Stored as raw counts (not ratios) so a period
@@ -74,21 +74,36 @@ function emptyDay(date: string): DailyMetric {
   };
 }
 
+export interface ExternalSeries {
+  series: DailyMetric[];
+  /**
+   * Why a number may be missing or wrong: a source that failed (HTTP error,
+   * revoked token, property not shared) or an id that isn't set yet. Without
+   * this a broken source reads as an honest zero and nobody notices.
+   */
+  issues: string[];
+}
+
 /**
  * Merge whatever sources are configured into a single daily series.
  * Returns null when nothing is configured (→ caller reports an empty series).
  * Each source is isolated: one failing/absent source contributes zeros rather
- * than failing the whole read.
+ * than failing the whole read, and is reported in `issues`.
  */
 export async function fetchExternalSeries(
   env: ProviderEnv,
   site: Site,
   from: string,
   to: string
-): Promise<DailyMetric[] | null> {
+): Promise<ExternalSeries | null> {
   if (!externalConfigured(env)) return null;
 
   const googleToken = await getGoogleToken(env);
+  const issues: string[] = [];
+  if (!googleToken) issues.push("Google: no access token (GA4 + Search Console not read)");
+  if (!site.ga4PropertyId) issues.push("GA4: no property id in the site registry");
+  if (!env.ADTRACTION_API_TOKEN) issues.push("Adtraction: API token not set");
+  else if (!site.adtractionChannelId) issues.push("Adtraction: no channel id in the site registry");
 
   const byDate = new Map<string, DailyMetric>();
   const ensure = (date: string) => {
@@ -100,23 +115,27 @@ export async function fetchExternalSeries(
     return row;
   };
 
+  const safe = async (source: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (err) {
+      console.error("metrics provider failed", source, err);
+      issues.push(`${source}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   await Promise.all([
-    safe(() => fetchGa4Clicks(googleToken, site, from, to, ensure)),
-    safe(() => fetchGa4Activations(googleToken, site, from, to, ensure)),
-    safe(() => fetchGa4Sessions(googleToken, site, from, to, ensure)),
-    safe(() => fetchSearchConsoleImpressions(googleToken, site, from, to, ensure)),
-    safe(() => fetchAdtractionRevenue(env, site, from, to, ensure)),
+    safe("GA4 conversions", () => fetchGa4Clicks(googleToken, site, from, to, ensure)),
+    safe("GA4 activations", () => fetchGa4Activations(googleToken, site, from, to, ensure)),
+    safe("GA4 sessions", () => fetchGa4Sessions(googleToken, site, from, to, ensure)),
+    safe("Search Console", () => fetchSearchConsoleImpressions(googleToken, site, from, to, ensure)),
+    safe("Adtraction", () => fetchAdtractionRevenue(env, site, from, to, ensure)),
   ]);
 
-  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-}
-
-async function safe(fn: () => Promise<void>): Promise<void> {
-  try {
-    await fn();
-  } catch (err) {
-    console.error("metrics provider failed", err);
-  }
+  return {
+    series: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    issues,
+  };
 }
 
 // ─── Google OAuth Token (refresh-token exchange) ─────────────────────────────
@@ -175,7 +194,7 @@ async function ga4RunReport(
       body: JSON.stringify(body),
     }
   );
-  if (!res.ok) throw new Error(`GA4 ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 160)}`);
   const data = (await res.json()) as {
     rows?: { dimensionValues: { value: string }[]; metricValues: { value: string }[] }[];
   };
@@ -209,8 +228,12 @@ async function fetchGa4Clicks(
   to: string,
   ensure: (date: string) => DailyMetric
 ): Promise<void> {
-  for (const { date, count } of await fetchGa4EventByDate(token, site, from, to, "affiliate_click")) {
-    ensure(date).clicks += count;
+  // A site's money action: an affiliate click-out, or (on sites that capture
+  // the lead themselves, e.g. solceller) a submitted lead form.
+  for (const eventName of ["affiliate_click", "generate_lead"]) {
+    for (const { date, count } of await fetchGa4EventByDate(token, site, from, to, eventName)) {
+      ensure(date).clicks += count;
+    }
   }
 }
 
@@ -280,7 +303,7 @@ async function fetchSearchConsoleImpressions(
       body: JSON.stringify({ startDate: from, endDate: to, dimensions: ["date"], rowLimit: 25000 }),
     }
   );
-  if (!res.ok) throw new Error(`GSC ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${property} ${(await res.text()).slice(0, 160)}`);
   const data = (await res.json()) as {
     rows?: { keys: string[]; clicks: number; impressions: number; position: number }[];
   };
@@ -322,7 +345,7 @@ async function fetchAdtractionRevenue(
       }),
     }
   );
-  if (!res.ok) throw new Error(`Adtraction ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const transactions = (await res.json()) as {
     commission: number;
     currency: string;

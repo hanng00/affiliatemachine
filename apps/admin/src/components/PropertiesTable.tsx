@@ -15,7 +15,7 @@ interface PropertiesTableProps {
   loading?: boolean;
 }
 
-function StatusDot({ status }: { status: Site["status"] }) {
+function StatusDot({ status, issues }: { status: Site["status"]; issues: string[] }) {
   const colors: Record<Site["status"], string> = {
     healthy: "bg-green-500",
     warning: "bg-yellow-500",
@@ -25,7 +25,7 @@ function StatusDot({ status }: { status: Site["status"] }) {
   return (
     <span
       className={cn("inline-block w-2 h-2 rounded-full shrink-0", colors[status])}
-      title={status}
+      title={issues.length > 0 ? issues.join("\n") : "All data sources answered"}
     />
   );
 }
@@ -193,7 +193,7 @@ export function PropertiesTable({ sites, compareMode, loading }: PropertiesTable
             <TableHead className="h-11 text-right text-xs uppercase tracking-wide">Action</TableHead>
             <TableHead className="h-11 text-right text-xs uppercase tracking-wide">vs Prev</TableHead>
             <TableHead className="h-11 text-right text-xs uppercase tracking-wide">Revenue</TableHead>
-            <TableHead className="h-11 text-right text-xs uppercase tracking-wide">Cost/Mo</TableHead>
+            <TableHead className="h-11 text-right text-xs uppercase tracking-wide">Cost</TableHead>
             <TableHead className="h-11 text-right text-xs uppercase tracking-wide">Profit</TableHead>
             <TableHead className="h-11 text-right text-xs uppercase tracking-wide">RPC</TableHead>
           </TableRow>
@@ -214,7 +214,7 @@ export function PropertiesTable({ sites, compareMode, loading }: PropertiesTable
               <TableRow key={site.id} className="border-border">
                 <TableCell className="py-3">
                   <div className="flex items-center gap-2.5">
-                    <StatusDot status={site.status} />
+                    <StatusDot status={site.status} issues={site.issues} />
                     <div className="min-w-0">
                       <div className="truncate font-medium text-foreground">{site.name}</div>
                       <div className="truncate text-xs text-muted-foreground">{site.domain}</div>
@@ -256,7 +256,7 @@ export function PropertiesTable({ sites, compareMode, loading }: PropertiesTable
                   {site.metrics.activations > 0 ? (
                     <span
                       className="tabular-nums text-foreground decoration-dotted underline underline-offset-2 cursor-help"
-                      title={`${formatNumber(site.metrics.clicks)} affiliate clicks ÷ ${formatNumber(site.metrics.activations)} activations`}
+                      title={`${formatNumber(site.metrics.clicks)} conversions (affiliate clicks + leads) ÷ ${formatNumber(site.metrics.activations)} activations`}
                     >
                       {formatPercent(site.metrics.actionRate)}
                     </span>
@@ -292,7 +292,7 @@ export function PropertiesTable({ sites, compareMode, loading }: PropertiesTable
                   )}
                 </TableCell>
                 <TableCell className="py-3 text-right tabular-nums text-muted-foreground">
-                  {formatCurrency(site.costMonthly)}
+                  {formatCurrency(site.metrics.cost)}
                 </TableCell>
                 <TableCell className="py-3 text-right">
                   <span

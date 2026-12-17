@@ -1117,3 +1117,26 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - deploy: first merge touches `bun.lock`, so it deploys all 8 apps, including anything merged but not
   yet deployed. Needs GitHub secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, VITE_GOOGLE_MAPS_API_KEY first.
 - note: CLAUDE.md loop step 7 still says a human runs `deploy:<site>`; updating it is a self-edit, left for approval.
+
+### 2026-12-17 · portfolio · measurement audit (GA4 + GSC + admin)
+- data (28d, pulled with ops/pull-site-insights.ts): GA4 fires on all 6 live sites and GSC answers
+  for all 6. solceller is the only site with real traffic (1,184 impr / 155 GSC clicks / pos 11.3;
+  112 GA4 sessions). bilforsakringar: 3,286 impr, 0 clicks, pos 41.7. Others near zero.
+- findings:
+  1. page_view counted twice everywhere (gtag `config` + manual `usePageView`): solceller
+     page_view ÷ session_start = 2.34.
+  2. No funnel event is a GA4 key event in any property (only GA4 defaults) → human action.
+  3. solceller: 22 lead_step (16 users) and 0 generate_lead since Nov 30. Can't tell a failing
+     POST /lead from abandonment: there was no event for either.
+  4. Admin: failed GA4/GSC/Adtraction pulls read as zeros (status dot was a hand-set flag);
+     conversions ignored generate_lead; cost was one month whatever the period; "last month"
+     included this month; MTD compared a partial month with a full one. No auth on the admin.
+  5. Every affiliate trackingUrl is still `a=PLACEHOLDER` (and example.com on 4 sites):
+     click-outs earn nothing until real Adtraction links are in → human action.
+- change: removed manual page_view (GA4 sends it); admin shows per-source issues on the status
+  dot, counts affiliate_click + generate_lead, prorates cost, fixes lm/MTD windows, doesn't cache
+  failed pulls; solceller fires lead_step `submit` + `submit_error`.
+- build: all 8 apps typecheck + build green.
+- deploy: REQUESTED via PR (merge = deploy).
+- metric: page_view ÷ session_start ≈ 1.2 on solceller; lead_step submit vs submit_error vs
+  generate_lead tells whether the lead endpoint works. review on: 2026-12-24.

@@ -11,7 +11,6 @@ export { ConsentBanner } from "./ConsentBanner";
 export {
   trackEvent,
   trackAffiliateClick,
-  trackPageView,
   trackActivation,
   trackActivationOnce,
   trackLead,
@@ -19,10 +18,8 @@ export {
   appendSubId,
   type AnalyticsEvent,
   type AffiliateClickEvent,
-  type PageViewEvent,
   type ActivationEvent,
   type LeadEvent,
 } from "./events";
-export { usePageView } from "./hooks/usePageView";
 export { useTrackClick } from "./hooks/useTrackClick";
 export { useTrackActivation } from "./hooks/useTrackActivation";

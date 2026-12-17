@@ -20,6 +20,8 @@ export interface SiteMetrics {
   pendingRevenue: number;
   ctr: number;
   rpc: number;
+  /** Running cost for the days in the period (costMonthly prorated). */
+  cost: number;
   profit: number;
   // Mid-funnel (GA4 + GSC). 0 is honest "no data yet" on low-traffic sites.
   organicClicks: number;
@@ -51,7 +53,10 @@ export interface Site {
   ga4Id: string | null;
   gtmId: string | null;
   costMonthly: number;
+  /** Data health from the last pull: error = a source failed, warning = an id isn't set. */
   status: SiteStatus;
+  /** What failed or is missing in the last pull (empty when every source answered). */
+  issues: string[];
   createdAt: number;
   /** This site's activation event descriptor, if it fires one. */
   activation?: { kind: string; label: string };
