@@ -16,6 +16,10 @@ export function initGA4({ measurementId, debug = false }: GA4Config): void {
     window.dataLayer.push(arguments);
   };
 
+  // `config` sends the landing page_view itself, and GA4 enhanced measurement
+  // ("page changes based on browser history events", on by default) sends one
+  // per client-side route change. Don't also fire page_view by hand: that
+  // double-counts every page.
   window.gtag("js", new Date());
   window.gtag("config", measurementId, {
     debug_mode: debug,

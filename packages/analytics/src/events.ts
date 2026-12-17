@@ -15,12 +15,6 @@ export type AffiliateClickEvent = {
   sub_id?: string;
 };
 
-export type PageViewEvent = {
-  event: "page_view";
-  page_path: string;
-  page_title: string;
-};
-
 /**
  * The moment a visitor reaches a page's *value*, i.e. the mid-funnel signal
  * between landing and an affiliate click. One shared event with a site-defined
@@ -51,7 +45,7 @@ export type LeadEvent = {
   value?: number;
 };
 
-export type AnalyticsEvent = AffiliateClickEvent | PageViewEvent | ActivationEvent | LeadEvent;
+export type AnalyticsEvent = AffiliateClickEvent | ActivationEvent | LeadEvent;
 
 export function trackEvent(event: AnalyticsEvent): void {
   if (typeof window === "undefined") return;
@@ -89,10 +83,6 @@ export function appendSubId(url: string, subId: string): string {
 
 export function trackAffiliateClick(params: Omit<AffiliateClickEvent, "event">): void {
   trackEvent({ event: "affiliate_click", ...params });
-}
-
-export function trackPageView(path: string, title: string): void {
-  trackEvent({ event: "page_view", page_path: path, page_title: title });
 }
 
 export function trackLead(params: LeadEvent): void {

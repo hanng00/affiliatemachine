@@ -1,6 +1,6 @@
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link } from "react-router-dom";
 import { useState } from "react";
-import { usePageView, ConsentBanner } from "@affiliate/analytics";
+import { ConsentBanner } from "@affiliate/analytics";
 import { siteConfig } from "../config/site";
 
 function BrandMark() {
@@ -133,9 +133,6 @@ function Footer() {
 }
 
 export function Layout() {
-  const { pathname } = useLocation();
-  usePageView(pathname, typeof document !== "undefined" ? document.title : siteConfig.title);
-
   return (
     <div className="flex min-h-screen flex-col">
       <div className="bg-[var(--color-primary)] px-4 py-1.5 text-center text-xs font-medium text-white">

@@ -1,5 +1,5 @@
-import { Outlet, Link, useLocation } from "react-router-dom";
-import { usePageView, ConsentBanner } from "@affiliate/analytics";
+import { Outlet, Link } from "react-router-dom";
+import { ConsentBanner } from "@affiliate/analytics";
 import { siteConfig } from "@/config/site";
 import { useState } from "react";
 
@@ -150,9 +150,6 @@ function Footer() {
 }
 
 export function Layout() {
-  const { pathname } = useLocation();
-  usePageView(pathname, typeof document !== "undefined" ? document.title : siteConfig.title);
-
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
