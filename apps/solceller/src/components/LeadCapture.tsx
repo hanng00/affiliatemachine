@@ -91,6 +91,7 @@ export function LeadCapture({
 
     setStatus("submitting");
     setErrorMessage("");
+    trackLead({ event: "lead_step", form: source, step: "submit" });
 
     try {
       const apiUrl = import.meta.env.DEV
@@ -122,6 +123,8 @@ export function LeadCapture({
       setStatus("success");
       trackLead({ event: "generate_lead", form: source, value: annualSavings });
     } catch (err) {
+      // Without this a failing POST /lead looks the same as nobody submitting.
+      trackLead({ event: "lead_step", form: source, step: "submit_error" });
       setStatus("error");
       setErrorMessage(err instanceof Error ? err.message : "Något gick fel. Försök igen.");
     }
