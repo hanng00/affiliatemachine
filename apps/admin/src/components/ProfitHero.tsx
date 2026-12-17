@@ -29,7 +29,7 @@ function formatDateRange(start: string, end: string): string {
  */
 export function ProfitHero({ sites, totals, compareMode, period }: ProfitHeroProps) {
   const profit = sites.reduce((acc, s) => acc + s.metrics.profit, 0);
-  const cost = sites.reduce((acc, s) => acc + s.costMonthly, 0);
+  const cost = sites.reduce((acc, s) => acc + s.metrics.cost, 0);
   const changes = compareMode === "mom" ? totals.changes.mom : totals.changes.yoy;
   const changeLabel = compareMode === "mom" ? "vs last month" : "vs last year";
   const profitable = profit >= 0;
