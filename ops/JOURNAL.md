@@ -1140,3 +1140,14 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - deploy: REQUESTED via PR (merge = deploy).
 - metric: page_view ÷ session_start ≈ 1.2 on solceller; lead_step submit vs submit_error vs
   generate_lead tells whether the lead endpoint works. review on: 2026-12-24.
+
+### 2026-12-24 · solceller · review of 2026-12-17 measurement bet
+- data (Dec 17–23 GA4, to Dec 22 GSC): 40 sessions, page_view ÷ session_start = 1.19 for the
+  full days after deploy (was 2.34). activation 32, form_start 24, lead_step 7 (5 users),
+  generate_lead 0. GSC: 368 impr / 46 clicks / pos 9.0.
+- outcome: **win** on page_view (double count gone). **inconclusive** on leads: still 0
+  generate_lead, but lead_step can't be split by `step` because `step` is not registered as a
+  GA4 custom dimension, so submit vs submit_error is unreadable.
+- next: human registers event-scoped custom dimension `step` (and `form`) in the solkalkylatorn
+  GA4 property, then sends one real test lead. Admin `/api/sites` works again (PR 4) but takes
+  16–23 s uncached: tooling opportunity.
