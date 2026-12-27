@@ -21,9 +21,9 @@ export const siteConfig = {
   adtractionChannelId: registry.adtractionChannelId,
 
   // Meta
-  title: `Solcellskalkylator – rita på kartan, se besparing & grönt avdrag | ${brand}`,
+  title: `Solcellskalkylator – rita solceller på ditt tak | ${brand}`,
   description:
-    "Solcellskalkylator med karta: rita solceller på ditt tak och få en uppskattning av antal paneler, årsproduktion, besparing och återbetalningstid – inklusive grönt avdrag. Gratis, utan inloggning.",
+    "Sök din adress, markera taket och se direkt antal paneler, pris efter grönt avdrag, besparing och återbetalningstid. Gratis och utan inloggning.",
 
   ogImage: "/og-image.png",
 

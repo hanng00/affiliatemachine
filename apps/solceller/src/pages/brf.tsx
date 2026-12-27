@@ -8,8 +8,10 @@ import {
   regions,
 } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
-import { Estimate, type RegionId } from "@/components/Estimate";
+import { sources } from "@/config/sources";
+import { Estimate, formatNumber, type RegionId } from "@/components/Estimate";
 import { Faq } from "@/components/Faq";
+import { SourceLink } from "@/components/SourceLink";
 import { LeadCapture } from "@/components/LeadCapture";
 import { RoofTool } from "@/components/RoofTool";
 
@@ -17,31 +19,35 @@ const USABLE_SHARE = 0.8;
 
 const faqs = [
   {
-    question: "Kan en BRF få grönt avdrag?",
+    question: "Kan en BRF få grönt avdrag för solceller?",
     answer:
-      "Nej, grönt avdrag gäller bara privatpersoner. Men om föreningen inför IMD (individuell mätning och debitering) och blir momsregistrerad kan ni istället dra av momsen på hela investeringen — det ger en reduktion på 20 %, ofta mer i kronor än grönt avdrag.",
+      "Nej, grönt avdrag är en skattereduktion för privatpersoner. En förening kan i stället ha rätt att dra av moms, om den säljer el i en momspliktig verksamhet. Avdraget gäller den del av anläggningen som hör till försäljningen.",
   },
   {
-    question: "Vad innebär IMD för solcellsekonomin?",
+    question: "Vad betyder IMD för kalkylen?",
     answer:
-      "Med IMD köper föreningen in all el gemensamt och säljer vidare till medlemmarna. Solelen används direkt i lägenheterna istället för bara gemensam el. Det höjer egenanvändningen från ~40 % till 60–80 %, och föreningen blir momsregistrerad och kan dra av moms på investeringen.",
+      "IMD är individuell mätning och debitering: föreningen köper in elen gemensamt och fakturerar varje lägenhet för det den använder. Då kan solelen användas även i lägenheterna och inte bara till hissar, tvättstuga och belysning. Vi räknar med att föreningen själv använder 75 % av solelen med IMD och 45 % utan. Båda är våra antaganden.",
   },
   {
-    question: "Behöver stämman besluta om solceller?",
+    question: "Får föreningen dra av momsen på solcellerna?",
     answer:
-      "Ja, installation av solceller är normalt ett stämmobeslut med enkel majoritet. Styrelsen kan förbereda genom att ta in offerter och presentera en kalkyl — den här sidan ger er ett underlag att visa på stämman.",
+      "Ibland, och ofta bara för en del. Skatteverket medger avdrag för den del av solelen som säljs i en momspliktig verksamhet, till exempel till ett elhandelsföretag. För el som används i bostäderna är avdragsrätten begränsad. Fråga Skatteverket eller föreningens revisor innan ni räknar med avdraget.",
   },
   {
-    question: "Hur stor anläggning passar en typisk BRF?",
+    question: "Måste stämman besluta om solceller?",
     answer:
-      "En medelstor BRF installerar ofta 30–50 kWp (70–115 paneler) till en kostnad av 400 000–750 000 kr. Stora föreningar med mycket takyta kan gå upp till 100 kWp+. Dimensionera efter gemensam elförbrukning och eventuell IMD-plan.",
+      "Ofta, men inte alltid. Styrelsen beslutar om löpande förvaltning och underhåll. Räknas solcellerna som en väsentlig förändring av fastigheten ska stämman besluta, normalt med enkel majoritet. Läs stadgarna, och ta frågan till stämman om ni är osäkra.",
   },
   {
-    question: "Vad händer med överskottselen?",
+    question: "Vad händer med elen vi inte använder?",
     answer:
-      "Sedan 2026 är skattereduktionen på 60 öre/kWh borta. Överskottsel säljs till spotpris (~50–70 öre/kWh). Därför är det viktigt att dimensionera rätt och maximera egenanvändning. Med batterilagring kan föreningen lagra dagsproduktion och använda kvällstid.",
+      "Överskottet säljs till ett elhandelsföretag. Såld el ger mindre än vad det kostar att köpa el, så kalkylen blir bättre ju mer av solelen föreningen använder själv. Skattereduktionen på 60 öre per kWh för såld el togs bort den 1 januari 2026.",
   },
 ];
+
+/** The two cases side by side, before any momsavdrag, from the calculator's own numbers. */
+const paybackYears = (selfConsumptionShare: number) =>
+  formatNumber(calculateSolar({ roofAreaSqm: 200 }, { ...brfAssumptions, selfConsumptionShare }).paybackYears);
 
 export default function BrfPage() {
   const [roofAreaSqm, setRoofAreaSqm] = useState(0);
@@ -64,18 +70,19 @@ export default function BrfPage() {
   return (
     <>
       <SEOHead
-        title="Solceller BRF – kalkyl & offert för bostadsrättsföreningar 2026 | Solkalkylatorn"
-        description="Solceller för BRF: rita ert tak och se direkt kostnad, besparing och återbetalning – med och utan IMD och momsavdrag. Få offert och ett kalkylunderlag till stämman. Kostnadsfritt."
+        title="Solceller BRF – kalkyl och offert för föreningen | Solkalkylatorn"
+        description="Markera föreningens tak på kartan och se kostnad, besparing och återbetalningstid, med och utan IMD. Ett första underlag till styrelsen. Gratis."
         canonical={canonicalUrl(siteConfig.domain, "/brf")}
         ogImage={siteConfig.ogImage}
         siteName={siteConfig.name}
       />
       <SchemaScript
         schema={{
-          type: "WebSite",
-          name: siteConfig.name,
-          url: canonicalUrl(siteConfig.domain, "/brf"),
-          description: "Solcellskalkylator för bostadsrättsföreningar (BRF) – rita taket, se besparingen och få offert.",
+          type: "BreadcrumbList",
+          items: [
+            { name: "Start", url: canonicalUrl(siteConfig.domain, "/") },
+            { name: "Kalkyl för BRF", url: canonicalUrl(siteConfig.domain, "/brf") },
+          ],
         }}
       />
       <SchemaScript schema={{ type: "FAQPage", questions: faqs }} />
@@ -111,7 +118,7 @@ export default function BrfPage() {
               <span>
                 IMD (individuell mätning)
                 <span className="block text-base text-muted-foreground">
-                  {withImd ? "75 % egenanvändning och momsavdrag" : "45 % egenanvändning, inget momsavdrag"}
+                  {withImd ? "Vi räknar med 75 % egen användning och fullt momsavdrag" : "Vi räknar med 45 % egen användning och inget momsavdrag"}
                 </span>
               </span>
             </label>
@@ -133,66 +140,58 @@ export default function BrfPage() {
         <div className="wrap section">
           <div className="max-w-3xl">
             <h2 className="heading-2">
-              Ekonomi: Solceller i BRF 2026
+              Så räknar vi på solceller för en BRF
             </h2>
             <p className="mt-4 leading-relaxed text-muted-foreground">
-              Ska er bostadsrättsförening ta in <strong className="text-foreground">offert på solceller</strong>?
-              Börja med en egen kalkyl: rita taket ovan, se kostnad, besparing och återbetalning, och ta sedan in
-              jämförbara offerter från installatörer med BRF-erfarenhet. Då blir anbuden lätta att jämföra och ni
-              har ett färdigt underlag till stämman.
+              Vi räknar med {formatSek(brfAssumptions.costPerKwp)} per kWp inklusive moms. Som jämförelse anger{" "}
+              <SourceLink source={sources.anlaggning} /> ungefär 1 100 000 kr exklusive moms för 100 kW. El ni
+              slipper köpa är värd {formatSek(brfAssumptions.electricityPrice)} per kWh i kalkylen och el ni säljer{" "}
+              {formatNumber(brfAssumptions.sellPrice * 100)} öre. Elpriserna är våra antaganden.
             </p>
             <p className="mt-4 leading-relaxed text-muted-foreground">
-              Spelreglerna har ändrats. Sedan 1 januari 2026 är skattereduktionen på 60 öre/kWh för
-              överskottsel borta. Det innebär att <strong className="text-foreground">egenanvändning är allt</strong> —
-              den mest lönsamma kilowattimmen är den som aldrig lämnar huset.
+              Det som påverkar resultatet mest är hur stor del av solelen ni{" "}
+              <strong className="text-foreground">använder själva</strong>. Där gör IMD, individuell mätning och
+              debitering, stor skillnad.
             </p>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="border-t border-foreground pt-4">
                 <h3 className="text-lg">Med IMD</h3>
                 <ul className="mt-3 space-y-2 text-muted-foreground">
-                  <li>60–80 % egenanvändning</li>
-                  <li>Momsavdrag (20 % av kostnaden)</li>
-                  <li>Medlemmarna slipper fasta nätavgifter</li>
-                  <li>Kortare återbetalningstid</li>
+                  <li>Solelen används även i lägenheterna</li>
+                  <li>Vi räknar med 75 % egen användning</li>
+                  <li>Återbetalning på ungefär {paybackYears(0.75)} år före momsavdrag</li>
+                  <li>Föreningen blir momspliktig för elen</li>
                 </ul>
               </div>
               <div className="border-t border-foreground pt-4">
                 <h3 className="text-lg">Utan IMD</h3>
                 <ul className="mt-3 space-y-2 text-muted-foreground">
-                  <li>40–50 % egenanvändning</li>
-                  <li>Inget momsavdrag</li>
-                  <li>Solelen täcker bara gemensam el</li>
-                  <li>Enklare att införa (inget stämmobeslut för IMD)</li>
+                  <li>Solelen täcker bara den gemensamma elen</li>
+                  <li>Vi räknar med 45 % egen användning</li>
+                  <li>Återbetalning på ungefär {paybackYears(0.45)} år</li>
+                  <li>Inga nya elavtal för medlemmarna</li>
                 </ul>
               </div>
             </div>
 
             <div className="mt-8 border-t border-foreground pt-4">
-              <h3 className="text-lg">Typisk BRF-investering 2026</h3>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <div>
-                  <div className="text-base text-muted-foreground">Anläggning (30 kWp)</div>
-                  <div className="text-lg font-semibold">360 000–460 000 kr</div>
-                </div>
-                <div>
-                  <div className="text-base text-muted-foreground">Besparing per år</div>
-                  <div className="text-lg font-semibold">50 000–75 000 kr</div>
-                </div>
-                <div>
-                  <div className="text-base text-muted-foreground">Återbetalningstid</div>
-                  <div className="text-lg font-semibold">6–9 år</div>
-                </div>
-              </div>
-              <p className="mt-3 text-base text-muted-foreground">
-                Källa: Solcellsstockholm.se, Brfpris.se (2026). Pris exkl. moms vid IMD.
+              <h3 className="text-lg">Räkna försiktigt med momsavdraget</h3>
+              <p className="mt-3 text-muted-foreground">
+                Med IMD ikryssat drar kalkylatorn av hela momsen. Det är det bästa fallet. Enligt{" "}
+                <SourceLink source={sources.brfMoms} /> gäller avdraget den del av solelen som säljs i en
+                momspliktig verksamhet, och det är begränsat för el till bostäder. Stäm av med revisorn innan
+                siffran går till stämman.
+              </p>
+              <p className="mt-3">
+                <a href="/brf/guide" className="link">Läs guiden om solceller för BRF</a>
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <Faq title="Vanliga frågor — BRF" questions={faqs} />
+      <Faq title="Vanliga frågor från föreningar" questions={faqs} />
     </>
   );
 }

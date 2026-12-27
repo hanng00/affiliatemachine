@@ -11,7 +11,7 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
 
 ## Composition
 
-- **React Router** (`BrowserRouter`) under a shared `Layout`, single live route `/` → `pages/index`.
+- **React Router** (`BrowserRouter`) under a shared `Layout`: `/`, `/villa`, `/brf`, `/brf/guide` and a not-found page.
 - `components/RoofTool.tsx` is the shared top of `/` and `/brf`: address search on a roof photo,
   which the map + estimate (`Estimate.tsx`, `LeadCapture.tsx`) replace after a search. It tells
   `Layout` whether the header lies on the photo.
@@ -35,7 +35,7 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
 ## Build / Deploy
 
 Native Vite SSG (same pattern as the rest of the portfolio): client build → SSR build
-(`entry-server.tsx`) → `prerender.ts` writes the static `/`. Cloudflare Pages, no Worker.
+(`entry-server.tsx`) → `prerender.ts` writes one static file per route plus `404.html`. Cloudflare Pages, no Worker.
 `deploy` = `bun run build && npx wrangler pages deploy dist --project-name=solceller --branch=production`
 (`--branch=production` required, see other apps' notes).
 
@@ -58,6 +58,14 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
   for building footprints). Without `VITE_GOOGLE_MAPS_API_KEY` the search falls back to Nominatim.
 
 ## Decision Log
+
+**(2026-12-27): Flat HTML files, a real 404, and page numbers from the calculator**
+Pages were written as `villa/index.html`, which Cloudflare Pages serves at `/villa/` and redirects `/villa` to,
+so canonicals and the sitemap pointed at redirects. They are now `villa.html`. `404.html` replaces the
+`_redirects` catch-all, which Cloudflare ignored as a loop, so unknown addresses no longer return the home page
+with status 200. Prices, savings and payback on `/villa` and `/brf/guide` are computed by the domain package
+instead of typed in, because the old tables contradicted the tool. Official sources live in
+`src/config/sources.ts`; bump `factsChecked` only after rechecking them. No llms.txt: Google says it ignores it.
 
 **(2026-12-27): Proposed roof + brush instead of corner drawing; one roof side by default**
 The outline lookup took the first building Overpass listed within 30 m, which is not the nearest. It

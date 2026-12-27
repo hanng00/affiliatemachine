@@ -3,37 +3,39 @@ import { SEOHead, SchemaScript, canonicalUrl } from "@affiliate/seo";
 import { useTrackActivation } from "@affiliate/analytics";
 import { calculateSolar, defaultAssumptions, formatSek, regions } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
-import { Estimate, formatNumber, type RegionId } from "@/components/Estimate";
+import { sources } from "@/config/sources";
+import { aboutSek, Estimate, formatNumber, type RegionId } from "@/components/Estimate";
 import { Faq } from "@/components/Faq";
 import { LeadCapture } from "@/components/LeadCapture";
 import { RoofCloseUp } from "@/components/RoofPhoto";
 import { RoofTool } from "@/components/RoofTool";
+import { SourceLink } from "@/components/SourceLink";
 
 const faqs = [
   {
     question: "Hur räknar kalkylatorn ut min besparing?",
     answer:
-      "Vi använder ytan du ritar in på ditt tak och publika antaganden: cirka 0,19 kWp per kvadratmeter användbar takyta, runt 950 kWh per installerad kWp och år för svenska förhållanden, samt elpris och ersättning för såld överskottsel. Resultatet är en uppskattning – den bindande offerten kommer alltid från installatören.",
+      "Vi mäter takytan du markerar, ser hur många hela paneler som får plats och räknar ut hur mycket el de ger där du bor. Elen du använder själv värderas till vad du slipper betala, och resten till vad du får när du säljer den. Alla antaganden står under Så räknar vi.",
   },
   {
     question: "Vad är grönt avdrag för solceller?",
     answer:
-      "Grönt avdrag är en skattereduktion på 15 % av kostnaden för material och arbete vid installation av solceller, upp till 50 000 kr per person och år. Avdraget dras direkt på fakturan av installatören, så du behöver inte ansöka själv.",
+      "Grönt avdrag är en skattereduktion på 15 % av kostnaden för arbete och material när du installerar solceller. Du kan få högst 50 000 kr per person och år. Installatören drar normalt av summan på fakturan och begär pengarna från Skatteverket.",
   },
   {
     question: "Hur många solpaneler får plats på mitt tak?",
     answer:
-      "Det beror på takets storlek, lutning och skuggning. En modern panel är ungefär 2 m² och cirka 0,42 kWp. Av den yta du ritar räknar vi med att en del går bort för kanter, takfönster och skugga, och dimensionerar i hela paneler.",
+      "Räkna med ungefär 2 kvadratmeter per panel. Vi antar att 70 % av den markerade ytan går att använda, eftersom kanter, takfönster och skorsten tar plats. På 60 kvadratmeter tak får det plats 21 paneler, ungefär 8,8 kWp.",
   },
   {
-    question: "Är beräkningen exakt?",
+    question: "Hur säker är beräkningen?",
     answer:
-      "Nej, det är en uppskattning för att ge dig en känsla för storleksordningen. Faktisk produktion påverkas av takets väderstreck, lutning, skuggning och din elförbrukning. För ett exakt pris och en detaljerad dimensionering behöver du en offert från en installatör.",
+      "Det är en uppskattning som visar storleksordningen. Takets väderstreck, lutning och skugga påverkar hur mycket el du får, och elpriset och din egen användning påverkar vad den är värd. Priset får du först i en offert från en installatör.",
   },
   {
     question: "Kostar det något att använda kalkylatorn?",
     answer:
-      "Nej. Kalkylatorn är helt gratis och kräver ingen inloggning. Om du väljer att begära offert via våra länkar kan vi få ersättning från installatören – det kostar dig inget extra.",
+      "Nej. Den är gratis och kräver ingen inloggning. Begär du offert via oss kan vi få ersättning från installatören. Det kostar dig inget extra.",
   },
 ];
 
@@ -60,6 +62,8 @@ const steps = [
 
 const a = defaultAssumptions;
 const kr = (n: number) => `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2 })} kr per kWh`;
+/** 24 panels, about 10 kWp: the worked example under grönt avdrag. */
+const example = calculateSolar({ roofAreaSqm: 24 * a.panelAreaSqm, usableShare: 1 });
 const production = regions.map((r) => r.kwhPerKwpYear);
 
 /** Straight from the calculator's own numbers, so the table can't drift from the math. */
@@ -67,13 +71,13 @@ const assumptionRows = [
   {
     label: "Elproduktion",
     value: `${formatNumber(Math.min(...production))}–${formatNumber(Math.max(...production))} kWh per kWp och år, beroende på var du bor`,
-    source: "Energimyndigheten",
+    source: sources.anlaggning,
   },
   { label: "Pris för anläggningen", value: `${formatSek(a.costPerKwp)} per kWp`, source: "Vårt antagande" },
   {
     label: "Grönt avdrag",
     value: `${formatNumber(a.greenDeductionRate * 100)} %, högst ${formatSek(a.greenDeductionMaxPerPerson)} per person och år. Vi räknar på två ägare`,
-    source: "Skatteverket",
+    source: sources.gronTeknik,
   },
   { label: "El du slipper köpa", value: kr(a.electricityPrice), source: "Vårt antagande" },
   { label: "El du säljer", value: kr(a.sellPrice), source: "Vårt antagande" },
@@ -190,7 +194,9 @@ export default function HomePage() {
                   <th scope="row" className="py-3.5 pr-4 font-normal">{r.label}</th>
                   <td className="py-3.5">
                     <span className="block font-semibold">{r.value}</span>
-                    <span className="text-muted-foreground">{r.source}</span>
+                    <span className="text-muted-foreground">
+                      {typeof r.source === "string" ? r.source : <SourceLink source={r.source} />}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -204,36 +210,39 @@ export default function HomePage() {
         <h2 className="heading-2">Rita solceller på tak – direkt på kartan</h2>
         <div className="max-w-[65ch] space-y-4">
           <p>
-            Många kommuner har en solkarta som visar hur mycket solen strålar på taket, men inte vad en
-            anläggning faktiskt kostar eller sparar dig. Här gör du tvärtom: du ritar in solcellerna på ditt
-            eget tak på en satellitkarta, och vi räknar direkt fram antal paneler, installerad effekt (kWp),
-            årsproduktion, besparing och återbetalningstid – inklusive grönt avdrag. Inga proffsprogram, ingen
-            inloggning och inget pris att betala.
+            {siteConfig.name} är en gratis solcellskalkylator för svenska tak. Du söker din adress, markerar
+            taket på en satellitbild och ser hur många paneler som får plats, hur mycket el de ger, vad de kostar
+            efter grönt avdrag och hur lång tid det tar innan de har betalat sig.
           </p>
           <p>
-            Äger du en villa?{" "}
-            <a href="/villa" className="link">Se solceller för villa och grönt avdrag</a>. Driver du en
-            bostadsrättsförening? Då gäller andra förutsättningar – momsavdrag, IMD och stordriftsfördelar.{" "}
-            <a href="/brf" className="link">Rita taket och få en BRF-kalkyl och offert</a>.
+            Många kommuner har en solkarta som visar hur mycket sol taket får. Den svarar sällan på vad en
+            anläggning kostar eller sparar. Det gör vi här, utan att du behöver lämna några uppgifter.
+          </p>
+          <p>
+            Äger du huset själv? Läs mer om <a href="/villa" className="link">solceller för villa</a>. Sitter du i
+            en styrelse? Då gäller andra regler, och ni har en egen{" "}
+            <a href="/brf" className="link">kalkyl för BRF</a>.
           </p>
         </div>
       </section>
 
       {/* Grönt avdrag explainer — captures informational intent */}
       <section id="gront-avdrag" className="wrap section grid gap-x-20 gap-y-5 pt-0 lg:grid-cols-[2fr_3fr]">
-        <h2 className="heading-2">Grönt avdrag för solceller 2026</h2>
+        <h2 className="heading-2">Grönt avdrag för solceller 2027</h2>
         <div className="max-w-[65ch] space-y-4">
           <p>
-            Vid installation av solceller får du grönt avdrag – en skattereduktion på 15 % av kostnaden för
-            material och arbete. Avdraget är på upp till 50 000 kr per person och år och dras direkt på fakturan
-            av installatören, precis som ROT- och RUT-avdrag. Bor ni två som äger huset tillsammans kan ni dela
-            på avdraget.
+            Grönt avdrag sänker kostnaden för solceller med 15 % på arbete och material. Du kan få högst 50 000 kr
+            per person och år. Äger ni huset tillsammans kan ni dela på avdraget. Installatören drar normalt av
+            det på fakturan. Källa: <SourceLink source={sources.gronTeknik} />.
           </p>
           <p>
-            En typisk villainstallation på 8–10 kWp kostar runt 17 000 kr per kWp. Efter grönt avdrag landar
-            priset normalt en bra bit lägre, och med dagens elpriser brukar återbetalningstiden hamna runt 8–12
-            år – varefter elen i praktiken är gratis under panelernas resterande livslängd på 25–30 år. Använd
-            kalkylatorn ovan för en uppskattning för just ditt tak.
+            Ett exempel: {example.panels} paneler på ungefär {Math.round(example.kwp)} kWp kostar i vår kalkyl{" "}
+            {aboutSek(example.grossCost)}. Grönt avdrag blir {aboutSek(example.greenDeduction)}, så du betalar{" "}
+            {aboutSek(example.netCost)}. I Mellansverige tar det ungefär{" "}
+            {formatNumber(example.paybackYears)} år innan anläggningen har betalat sig med våra antaganden.
+          </p>
+          <p>
+            <a href="/villa#priser" className="link">Se pris för fler storlekar</a>
           </p>
         </div>
       </section>

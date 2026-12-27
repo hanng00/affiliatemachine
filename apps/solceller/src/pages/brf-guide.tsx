@@ -1,31 +1,45 @@
 import { Link } from "react-router-dom";
 import { SEOHead, SchemaScript, canonicalUrl } from "@affiliate/seo";
+import { brfAssumptions as a, calculateSolar, formatSek } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
+import { factsChecked, sources } from "@/config/sources";
+import { ArticleSchema } from "@/components/ArticleSchema";
+import { aboutKwh, aboutSek, formatNumber } from "@/components/Estimate";
 import { PhotoHero } from "@/components/RoofPhoto";
+import { SourceLink } from "@/components/SourceLink";
 
+const headline = "Solceller för BRF 2027: kostnad, IMD, moms och beslut";
 const description =
-  "Så lönar sig solceller för er BRF. Interaktiv kalkylator, ekonomi med och utan IMD, momsavdrag och underlag till stämman. Kostnadsfritt.";
+  "Guide för styrelsen: vad solceller kostar för en BRF, vad IMD gör med kalkylen, när momsen får dras av och vem som beslutar.";
+
+/** Same shares as the calculator on /brf. */
+const WITH_IMD = 0.75;
+const WITHOUT_IMD = 0.45;
+const system = (panels: number, selfConsumptionShare: number) =>
+  calculateSolar({ roofAreaSqm: panels * a.panelAreaSqm, usableShare: 1 }, { ...a, selfConsumptionShare });
+
+const sizes = [
+  { label: "20 kW", panels: 48 },
+  { label: "30 kW", panels: 72 },
+  { label: "50 kW", panels: 119 },
+  { label: "100 kW", panels: 238 },
+].map((s) => ({ ...s, without: system(s.panels, WITHOUT_IMD), withImd: system(s.panels, WITH_IMD) }));
+const medium = sizes[2];
+
+const cell = "whitespace-nowrap py-3.5 pr-6";
 
 export default function BrfLandingPage() {
   return (
     <>
       <SEOHead
-        title="Solceller för bostadsrättsförening 2026 – kalkyl, IMD & offerter | Solkalkylatorn"
+        title="Solceller för BRF 2027: kostnad, IMD och moms | Solkalkylatorn"
         description={description}
         canonical={canonicalUrl(siteConfig.domain, "/brf/guide")}
         ogImage={siteConfig.ogImage}
+        ogType="article"
         siteName={siteConfig.name}
       />
-
-      <SchemaScript
-        schema={{
-          type: "Article",
-          headline: "Solceller för bostadsrättsförening 2026 – kalkyl, IMD och offerter",
-          description,
-          author: siteConfig.name,
-          datePublished: "2026-01-15",
-        }}
-      />
+      <ArticleSchema headline={headline} description={description} path="/brf/guide" />
       <SchemaScript
         schema={{
           type: "BreadcrumbList",
@@ -38,73 +52,37 @@ export default function BrfLandingPage() {
 
       <PhotoHero title="Solceller för er bostadsrättsförening">
         <p className="text-lg">
-          Rita ert tak och få ett kalkylunderlag till stämman på en minut. För dig som sitter i styrelsen.
+          Markera föreningens tak och få en första kalkyl att ta med till styrelsen.
         </p>
         <Link to="/brf" className="btn mt-5 w-full sm:w-auto">
-          Öppna BRF-kalkylatorn
+          Räkna på vårt tak
         </Link>
       </PhotoHero>
 
-      {/* Why */}
-      <section id="varfor" className="bg-secondary">
-        <div className="wrap section">
-          <div className="max-w-5xl">
-            <h2 className="heading-2">
-              Varför investerar BRF:er i solceller?
-            </h2>
-            <div className="mt-10 grid gap-6 md:grid-cols-2">
-              {[
-                {
-                  title: "Sänk avgiften",
-                  text: "En 50 kWp-anläggning sparar 80 000–120 000 kr/år. Det motsvarar hundralappar per månad och medlem som kan lyftas från avgiften.",
-                },
-                {
-                  title: "+10–14 % fastighetsvärde",
-                  text: "Köpare prioriterar energieffektiva bostäder. Med EU:s nya energideklarationer (EPBD) ökar värdet av synlig energiåtgärd.",
-                },
-                {
-                  title: "Stordriftsfördelar",
-                  text: "En BRF betalar 12 000–14 000 kr/kWp jämfört med villans 17 000. Större anläggning = lägre styckpris.",
-                },
-                {
-                  title: "Batterilagring + effektstyrning",
-                  text: "Kombinera med batteri för att kapa effekttoppar, lagra dagsel till kväll, och tjäna på stödtjänster till Svenska Kraftnät.",
-                },
-              ].map((b) => (
-                <div key={b.title} className="border-t border-foreground pt-4">
-                  <h3 className="mt-3 text-lg">{b.title}</h3>
-                  <p className="mt-2 text-base text-muted-foreground">{b.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* IMD section */}
-      <section className="wrap section">
-        <div className="max-w-3xl">
-          <h2 className="heading-2">
-            IMD — nyckeln till maximal lönsamhet
-          </h2>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            <strong className="text-foreground">Individuell mätning och debitering</strong> innebär att
-            föreningen köper in all el gemensamt och säljer vidare till medlemmarna. Det ger tre fördelar:
-          </p>
-          <ol className="mt-6 space-y-4">
-            {[
-              "Egenanvändningen ökar från ~40 % till 60–80 % — solelen används i lägenheter, inte bara gemensamma ytor.",
-              "Föreningen blir momsregistrerad och kan dra av moms (20 %) på hela investeringen — ofta mer än grönt avdrag.",
-              "Medlemmarna slipper sina individuella nätavgifter (ofta 3 000–5 000 kr/år per hushåll).",
-            ].map((item, i) => (
-              <li key={i} className="flex gap-3 text-base text-muted-foreground">
-                <span className="w-6 shrink-0 text-lg font-semibold">
-                  {i + 1}
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ol>
+      {/* The answer first */}
+      <section id="kort" className="wrap section grid gap-x-20 gap-y-5 lg:grid-cols-[2fr_3fr]">
+        <h2 className="heading-2">Kort om solceller för BRF</h2>
+        <div className="max-w-[65ch]">
+          <ul className="list-disc space-y-3 pl-5">
+            <li>
+              <strong className="font-semibold">Kostnad:</strong> ungefär {aboutSek(medium.without.grossCost)}{" "}
+              inklusive moms för 50 kW.
+            </li>
+            <li>
+              <strong className="font-semibold">Återbetalning:</strong> ungefär{" "}
+              {formatNumber(medium.withImd.paybackYears)} år med IMD och {formatNumber(medium.without.paybackYears)} år
+              utan, före eventuellt momsavdrag.
+            </li>
+            <li>
+              <strong className="font-semibold">Avdrag:</strong> föreningar får inte grönt avdrag. Momsen kan ibland
+              dras av, ofta bara till en del.
+            </li>
+            <li>
+              <strong className="font-semibold">Beslut:</strong> stämman ska besluta om solcellerna är en väsentlig
+              förändring av fastigheten.
+            </li>
+          </ul>
+          <p className="mt-5 text-base text-muted-foreground">Uppgifterna kontrollerades {factsChecked.label}.</p>
         </div>
       </section>
 
@@ -112,148 +90,136 @@ export default function BrfLandingPage() {
       <section id="priser" className="bg-secondary">
         <div className="wrap section">
           <div className="max-w-5xl">
-            <h2 className="heading-2">
-              Vad kostar solceller för en BRF 2026?
-            </h2>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              Priset ligger på <strong className="text-foreground">12 000–17 000 kr per installerad kW</strong> inklusive
-              moms — något lägre per kW än för villor tack vare stordriftsfördelar. Momsregistrerade föreningar (med IMD)
-              kan dra av momsen, vilket sänker nettokostnaden med 20 %.
+            <h2 className="heading-2">Vad kostar solceller för en BRF?</h2>
+            <p className="mt-4 max-w-[65ch] text-muted-foreground">
+              Vi räknar med {formatSek(a.costPerKwp)} per kWp inklusive moms. Som jämförelse anger{" "}
+              <SourceLink source={sources.anlaggning} /> ungefär 1 100 000 kr exklusive moms för 100 kW. Större
+              anläggningar kostar mindre per kW än små.
             </p>
             <div className="mt-8 overflow-x-auto">
               <table className="w-full min-w-[44rem] text-left text-base">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="py-3.5 pr-6 font-semibold">Anläggning</th>
-                    <th className="py-3.5 pr-6 font-semibold">Paneler</th>
-                    <th className="py-3.5 pr-6 font-semibold">Pris inkl. moms</th>
-                    <th className="py-3.5 pr-6 font-semibold">Efter momsavdrag (IMD)</th>
-                    <th className="py-3.5 pr-6 font-semibold">Besparing/år</th>
+                    {["Storlek", "Pris inkl. moms", "Besparing utan IMD", "Besparing med IMD", "Paneler", "El per år"].map((h) => (
+                      <th key={h} scope="col" className={`${cell} font-semibold`}>{h}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {[
-                    { size: "Liten (20 kW)", panels: "~46 st", gross: "240 000–320 000 kr", net: "192 000–256 000 kr", save: "30 000–45 000 kr" },
-                    { size: "Medel (30 kW)", panels: "~70 st", gross: "360 000–460 000 kr", net: "288 000–368 000 kr", save: "50 000–75 000 kr" },
-                    { size: "Stor (50 kW)", panels: "~115 st", gross: "570 000–750 000 kr", net: "456 000–600 000 kr", save: "80 000–120 000 kr" },
-                    { size: "Mycket stor (100 kW)", panels: "~230 st", gross: "1,1–1,5 mkr", net: "880 000 kr–1,2 mkr", save: "160 000–240 000 kr" },
-                  ].map((r) => (
-                    <tr key={r.size} className="text-foreground">
-                      <td className="py-3.5 pr-6 font-medium">{r.size}</td>
-                      <td className="py-3.5 pr-6 text-muted-foreground">{r.panels}</td>
-                      <td className="py-3.5 pr-6">{r.gross}</td>
-                      <td className="py-3.5 pr-6 font-semibold">{r.net}</td>
-                      <td className="py-3.5 pr-6">{r.save}</td>
+                  {sizes.map((s) => (
+                    <tr key={s.label}>
+                      <th scope="row" className={`${cell} font-medium`}>{s.label}</th>
+                      <td className={`${cell} font-semibold`}>{aboutSek(s.without.grossCost)}</td>
+                      <td className={cell}>{aboutSek(s.without.annualSavings)} per år</td>
+                      <td className={cell}>{aboutSek(s.withImd.annualSavings)} per år</td>
+                      <td className={cell}>{s.panels} st</td>
+                      <td className={cell}>{aboutKwh(s.without.annualKwh)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-base text-muted-foreground">
-              Riktvärden 2026. Källa: Solcellerstockholm.se, Brfpris.se. Besparing baserad på SE3-elpris och
-              60–80 % egenförbrukning med IMD. Faktiskt pris beror på takets förutsättningar och dimensionering.
+            <p className="mt-3 max-w-[65ch] text-base text-muted-foreground">
+              Uppskattningar för Mellansverige. Vi räknar med {formatNumber(a.electricityPrice)} kr per kWh för el ni
+              slipper köpa och {formatNumber(a.sellPrice * 100)} öre för el ni säljer. Med lägre elpris tar det längre
+              tid innan anläggningen har betalat sig.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Battery storage — captures breakout terms "batterilagring solceller brf", "solceller med batterilagring" */}
-      <section id="batterilagring" className="wrap section">
-        <div className="max-w-3xl">
-          <h2 className="heading-2">
-            Batterilagring för BRF — lönar det sig?
-          </h2>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            Allt fler föreningar kombinerar solceller med batterilagring. Men ett batteri lönar sig
-            <strong className="text-foreground"> sällan på enbart lagring av solel</strong> — ersättningen för såld el
-            är låg och prisskillnaden mellan köpt och såld el är liten. Lönsamheten kommer från tre andra håll:
+      {/* IMD section */}
+      <section id="imd" className="wrap section grid gap-x-20 gap-y-5 lg:grid-cols-[2fr_3fr]">
+        <h2 className="heading-2">Vad gör IMD med kalkylen?</h2>
+        <div className="max-w-[65ch] space-y-4">
+          <p>
+            IMD betyder individuell mätning och debitering. Föreningen har ett gemensamt elavtal och fakturerar varje
+            lägenhet för den el den använder. Medlemmarna delar då på en elnätsavgift i stället för att betala var
+            sin.
           </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            {[
-              { t: "Egenanvändning", d: "Lagra dagens överskott och använd kvällstid när förbrukningen är som högst." },
-              { t: "Effekttoppar", d: "Kapa effekttoppar från hissar, laddboxar och värmepumpar — sänker effekttariffen." },
-              { t: "Stödtjänster", d: "Hyr ut batterikapacitet till Svenska Kraftnät via en aggregator och få betalt även när solen inte skiner." },
-            ].map((b) => (
-              <div key={b.t} className="border-t border-foreground pt-4">
-                <h3 className="text-lg">{b.t}</h3>
-                <p className="mt-1.5 text-base text-muted-foreground">{b.d}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 border-t border-foreground pt-4 leading-relaxed text-muted-foreground">
-            <strong className="text-foreground">Kostnad:</strong> Batterisystem för flerbostadshus (40–200 kWh) ligger
-            på cirka <strong className="text-foreground">3 000–5 000 kr/kWh</strong> före momsavdrag. Med rätt styrning
-            och effekttariff hamnar återbetalningstiden ofta på 4–8 år. Inget grönt avdrag för BRF, men momsavdrag
-            gäller för momsregistrerade föreningar.
+          <p>
+            Utan IMD räcker solelen till hissar, tvättstuga, fläktar och belysning, och resten säljs. Med IMD kan den
+            användas i lägenheterna också. Vi räknar med att föreningen själv använder {WITH_IMD * 100} % av solelen
+            med IMD och {WITHOUT_IMD * 100} % utan. Hur det blir hos er beror på hur mycket el huset använder mitt på
+            dagen.
+          </p>
+        </div>
+      </section>
+
+      {/* VAT — captures "momsavdrag solceller brf" */}
+      <section id="moms" className="wrap section grid gap-x-20 gap-y-5 pt-0 lg:grid-cols-[2fr_3fr]">
+        <h2 className="heading-2">Får en BRF dra av momsen på solceller?</h2>
+        <div className="max-w-[65ch] space-y-4">
+          <p>
+            Ja, för den del av solelen som föreningen säljer i en momspliktig verksamhet, till exempel till ett
+            elhandelsföretag. För el som används i bostäderna är avdragsrätten begränsad. Källa:{" "}
+            <SourceLink source={sources.brfMoms} />.
+          </p>
+          <p>
+            Hur det blir med IMD beror på hur ni har ordnat elen och i vilken ordning ni bygger. Fråga Skatteverket
+            eller er revisor innan ni räknar in avdraget. Kalkylatorn drar av hela momsen när IMD är ikryssat, och
+            det är det bästa fallet.
+          </p>
+        </div>
+      </section>
+
+      {/* Battery storage — captures "batterilagring solceller brf", "solceller med batterilagring" */}
+      <section id="batterilagring" className="bg-secondary">
+        <div className="wrap section grid gap-x-20 gap-y-5 lg:grid-cols-[2fr_3fr]">
+          <h2 className="heading-2">Ska föreningen ha batteri också?</h2>
+          <div className="max-w-[65ch] space-y-4">
+            <p>Ett batteri kan göra nytta på tre sätt. Be installatören räkna på vart och ett för sig:</p>
+            <ul className="list-disc space-y-3 pl-5">
+              <li>
+                <strong className="font-semibold">Mer egen el.</strong> Överskottet från dagen används på kvällen.
+              </li>
+              <li>
+                <strong className="font-semibold">Lägre effekttoppar.</strong> Batteriet hjälper till när hissar,
+                laddboxar och värmepumpar går samtidigt. Det ger pengar om ert elnätsavtal har en effektavgift.
+              </li>
+              <li>
+                <strong className="font-semibold">Stödtjänster.</strong> Batteriet kan hjälpa till att hålla elnätet
+                i balans mot ersättning. Ersättningen varierar, så räkna inte hem batteriet på den.
+              </li>
+            </ul>
+            <p>Batteri ingår inte i vår kalkyl.</p>
           </div>
         </div>
       </section>
 
       {/* Process */}
-      <section className="bg-secondary">
-        <div className="wrap section">
-          <div className="max-w-3xl">
-            <h2 className="heading-2">
-              Från idé till solel — så ser processen ut
-            </h2>
-            <div className="mt-8 space-y-6">
-              {[
-                { step: "1", title: "Förstudie & kalkyl", desc: "Använd vår kalkylator för att få ett initialt underlag. Stäm av med installatör." },
-                { step: "2", title: "Styrelse & offerter", desc: "Ta in 3–4 offerter. Presentera alternativ för styrelsen. Besluta om stämmoförslag." },
-                { step: "3", title: "Stämmobeslut", desc: "Enkel majoritet räcker normalt. Presentera kalkylen med ROI och månadsavgiftseffekt." },
-                { step: "4", title: "Installation", desc: "Installatören projekterar, söker bygglov vid behov, monterar. Vanlig tid: 2–4 veckor." },
-                { step: "5", title: "Drift & uppföljning", desc: "Övervaka produktion. Utvärdera efter 12 månader. Överväg batterilagring som tillägg." },
-              ].map((s) => (
-                <div key={s.step} className="flex gap-4">
-                  <span className="w-6 shrink-0 text-lg font-semibold">
-                    {s.step}
-                  </span>
-                  <div>
-                    <h3 className="text-lg">{s.title}</h3>
-                    <p className="mt-0.5 text-base text-muted-foreground">{s.desc}</p>
-                  </div>
+      <section id="beslut" className="wrap section">
+        <div className="max-w-3xl">
+          <h2 className="heading-2">Så går det till, från idé till beslut</h2>
+          <ol className="mt-8 space-y-6">
+            {[
+              { title: "Gör en första kalkyl", desc: "Markera taket och se storlek, kostnad och besparing med och utan IMD." },
+              { title: "Ta in offerter", desc: "Be flera installatörer räkna på samma storlek, så går offerterna att jämföra." },
+              { title: "Kontrollera moms och stadgar", desc: "Fråga revisorn om momsen och läs vad stadgarna säger om större förändringar." },
+              { title: "Fatta beslut", desc: "Är det en väsentlig förändring av fastigheten beslutar stämman, normalt med enkel majoritet. Ta frågan dit om ni är osäkra." },
+              { title: "Installera och följ upp", desc: "Jämför elen ni får med kalkylen efter ett år." },
+            ].map((s, i) => (
+              <li key={s.title} className="flex gap-4">
+                <span className="w-6 shrink-0 text-lg font-semibold">{i + 1}</span>
+                <div>
+                  <h3 className="text-lg">{s.title}</h3>
+                  <p className="mt-0.5 text-muted-foreground">{s.desc}</p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Cross-segment link — captures villa visitors who landed on BRF */}
-      <section className="bg-background">
-        <div className="wrap section">
-          <div className="flex flex-wrap items-center gap-x-12 gap-y-2 border-t border-foreground pt-6">
-            <div className="flex-1">
-              <h3 className="text-lg">Äger du en villa istället?</h3>
-              <p className="mt-0.5 text-base text-muted-foreground">
-                Som privatperson får du grönt avdrag på 15 %. Räkna på solceller för ditt eget hus.
-              </p>
-            </div>
-            <Link
-              to="/villa"
-              className="link flex min-h-11 items-center"
-            >
-              Solceller för villa
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="wrap section">
-        <div className="max-w-2xl">
-          <h2 className="heading-2">
-            Redo att räkna på solceller för er BRF?
-          </h2>
-          <p className="mt-3 text-base text-muted-foreground">
-            Rita taket på kartan och få ett kalkylunderlag — kostnadsfritt och utan köpkrav.
+              </li>
+            ))}
+          </ol>
+          <p className="mt-6 text-base text-muted-foreground">
+            Källa om beslut: <SourceLink source={sources.brfBeslut} />.
           </p>
-          <Link
-            to="/brf"
-            className="btn mt-6"
-          >
-            Starta BRF-kalkylatorn
+          <Link to="/brf" className="btn mt-8">
+            Räkna på vårt tak
           </Link>
+          <p className="mt-8">
+            Äger du ett eget hus?{" "}
+            <Link to="/villa" className="link">
+              Läs om solceller för villa
+            </Link>
+          </p>
         </div>
       </section>
     </>

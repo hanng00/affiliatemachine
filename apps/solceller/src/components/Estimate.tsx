@@ -4,6 +4,10 @@ export type RegionId = (typeof regions)[number]["id"];
 
 export const formatNumber = (n: number) => n.toLocaleString("sv-SE");
 
+/** Rounded for running text and tables, where exact kronor would claim too much. */
+export const aboutSek = (n: number) => formatSek(Math.round(n / 1000) * 1000);
+export const aboutKwh = (n: number) => formatKwh(Math.round(n / 100) * 100);
+
 interface EstimateProps {
   result: SolarResult;
   electricityPrice: number;
