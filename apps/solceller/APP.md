@@ -59,6 +59,12 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
 
 ## Decision Log
 
+**(2026-12-27): Roof count kept by the worker, without personal data**
+`POST /roof` counts different roofs per rolling 30 days, for the line by the lead form (hidden under 50). The
+browser sends five hex digits of a hash of the search point, shared by about ten Swedish buildings, so repeats
+collapse without storing an address or anything on the device. Hand-found houses aren't counted. GA4 wasn't
+used, since it only sees visitors who accept cookies and has no public read access.
+
 **(2026-12-27): Flat HTML files, a real 404, and page numbers from the calculator**
 Pages were written as `villa/index.html`, which Cloudflare Pages serves at `/villa/` and redirects `/villa` to,
 so canonicals and the sitemap pointed at redirects. They are now `villa.html`. `404.html` replaces the

@@ -18,6 +18,8 @@ interface LeadCaptureProps {
   netCost: number;
   region: string;
   address?: string;
+  /** Different roofs calculated here in the last 30 days, from the worker's own count. */
+  roofsCounted: number | null;
   source: "villa" | "brf";
 }
 
@@ -42,6 +44,7 @@ export function LeadCapture({
   netCost,
   region,
   address,
+  roofsCounted,
   source,
 }: LeadCaptureProps) {
   const [timeline, setTimeline] = useState<Timeline | null>(null);
@@ -182,6 +185,11 @@ export function LeadCapture({
                 </button>
               ))}
             </div>
+            {roofsCounted && (
+              <p className="mt-4 text-base text-muted-foreground">
+                Vi har räknat på {roofsCounted.toLocaleString("sv-SE")} tak de senaste 30 dagarna.
+              </p>
+            )}
           </fieldset>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4" noValidate>

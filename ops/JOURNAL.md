@@ -1213,3 +1213,12 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
   360×590.
 - spend: 0 kr. build: typecheck + build green. deploy: REQUESTED via PR (merge = deploy).
 - metric: `roof_estimated` users ÷ sessions on mobile. review on: 7 days after deploy.
+
+### 2026-12-27 · solceller · CRO (real roof count by the lead form)
+- hypothesis: a true "Vi har räknat på N tak de senaste 30 dagarna" next to the form lifts estimate→lead.
+  Asked for by Hannes, instead of invented "Person från X" popups.
+- change: worker counts different roofs per rolling 30 days, from zero at deploy. The line shows from 50 roofs.
+- note: hidden at first, so it can't affect the fold and redesign bets until it appears. The endpoint is public,
+  so a bot could inflate it; if the number jumps against GA4 `roof_estimated`, hide the line.
+- spend: 0 kr. build: typecheck + build green. deploy: REQUESTED via PR (merge = deploy, site + worker).
+- metric: `generate_lead` ÷ `roof_estimated` before and after the line first shows. review on: 7 days after it shows.

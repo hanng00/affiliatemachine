@@ -4,6 +4,7 @@ import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import type { LayoutContext } from "@/components/Layout";
 import { PhotoHero } from "@/components/RoofPhoto";
 import { geocodeText, type Coordinates } from "@/lib/geocode";
+import { countRoof } from "@/lib/roof-count";
 
 // Client-only island. Leaflet touches `window`, so it must never render during
 // prerender. It also only loads once someone has searched.
@@ -17,8 +18,8 @@ interface RoofToolProps {
   onAreaChange: (sqm: number) => void;
   /** Count only the sunnier side of the roof until the visitor says otherwise. */
   oneSideByDefault: boolean;
-  /** The estimate, shown once a roof is marked. */
-  children: (address: string) => React.ReactNode;
+  /** The estimate, shown once a roof is marked. `roofsCounted` is null until it's worth showing. */
+  children: (address: string, roofsCounted: number | null) => React.ReactNode;
 }
 
 /** Address search on the photo opening; the map and estimate replace it after a search. */
@@ -34,6 +35,12 @@ export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaCh
     setOnPhoto(!open);
     return () => setOnPhoto(true);
   }, [open, setOnPhoto]);
+
+  const [roofsCounted, setRoofsCounted] = useState<number | null>(null);
+  const hasEstimate = roofAreaSqm > 0;
+  useEffect(() => {
+    if (target && hasEstimate) countRoof(target).then(setRoofsCounted);
+  }, [target, hasEstimate]);
 
   function show(coords: Coordinates | null) {
     setError(null);
@@ -124,7 +131,7 @@ export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaCh
           </button>
         </div>
         {roofAreaSqm > 0 ? (
-          children(target ? query : "")
+          children(target ? query : "", roofsCounted)
         ) : (
           <div className="max-w-md">
             <h2 className="text-[1.625rem] leading-tight">Markera taket</h2>
