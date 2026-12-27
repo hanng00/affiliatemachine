@@ -10,3 +10,4 @@ export {
   type RoofInput,
   type SolarResult,
 } from "./calculator";
+export { layoutPanels, type PointM } from "./panel-layout";

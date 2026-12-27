@@ -11,15 +11,21 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
 ## Composition
 
 - **React Router** (`BrowserRouter`) under a shared `Layout`, single live route `/` → `pages/index`.
+- `components/RoofTool.tsx` is the shared top of `/` and `/brf`: address search on a roof photo,
+  which the map + estimate (`Estimate.tsx`, `LeadCapture.tsx`) replace after a search. It tells
+  `Layout` whether the header lies on the photo.
 - The page **prerenders fully** (H1, "så funkar det", grönt-avdrag explainer, FAQ,
   WebSite + FAQPage JSON-LD) so it ranks without JS. The interactive parts are
   **client-only islands**, lazy-loaded so they never enter the SSR/prerender pass:
   - `components/RoofMap.tsx` — address geocode via `lib/geocode.ts` (Google Places
     API New, Nominatim fallback) → Leaflet map on Google satellite tiles → `leaflet-draw`
-    polygon/rectangle → `@turf/area` computes the drawn roof area in m². Emits `onAreaChange(sqm)`.
+    polygon/rectangle → `@turf/area` computes the drawn roof area in m². Emits `onAreaChange(sqm)`
+    and sketches example panels in the outline (`layoutPanels` in the domain).
 - Business math lives in `@affiliate/solar-calculator` (domain), never in the app.
 - Config:
   - `src/config/site.ts` — name/domain/SEO/nav (GA4/GTM empty until provisioned).
+    `contact` (name, reply time, photo) is null until known; the copy then says "vi" and promises
+    no reply time.
   - `src/config/affiliates.ts` — the quote-partner lead card(s). **Placeholder tracking
     URLs** until a solar quote program is approved. This is the only money surface.
 - Consumes `@affiliate/analytics`, `@affiliate/seo`, `@affiliate/sites`, `@affiliate/solar-calculator`.
@@ -50,6 +56,14 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
   for building footprints). Without `VITE_GOOGLE_MAPS_API_KEY` the search falls back to Nominatim.
 
 ## Decision Log
+
+**(2026-12-27): Redesign around a roof photo; map loads after the search**
+White and fog surfaces, thin lines, one family (Familjen Grotesk), and orange only on the main
+button. The opening is a Swedish aerial photo with the outline and panels drawn as SVG
+(`RoofPhoto.tsx`), because drawing on your own roof is what sets the tool apart. Leaflet now loads
+on the first search instead of on every visit. The photo is CC BY 4.0, so the footer credit must
+stay as long as the photo does. The old "Din elkostnad per år" bars are gone: they showed the value
+of the solar production, not the visitor's bill.
 
 **(2026-06-13): Google Places API (New) for address search, Nominatim as fallback**
 Nominatim resolved small/partial Swedish addresses poorly (especially in smaller

@@ -3,94 +3,70 @@ import { ConsentBanner } from "@affiliate/analytics";
 import { siteConfig } from "@/config/site";
 import { useState } from "react";
 
+/** What pages can tell the layout. */
+export interface LayoutContext {
+  /** Whether the header lies on the photo opening (white on dark) or on white. */
+  setOnPhoto: (onPhoto: boolean) => void;
+}
+
 function BrandMark() {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sun-soft shadow-sm">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" fill="#D97706" />
-          <g stroke="#B45309" strokeWidth="1.6" strokeLinecap="round">
-            <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19" />
-          </g>
-        </svg>
-      </span>
-      <span className="font-display text-lg font-extrabold tracking-tight text-foreground">
-        Sol<span className="text-primary">kalkylatorn</span>
-      </span>
+    <Link to="/" className="flex min-h-11 items-center gap-2.5 text-xl font-semibold tracking-[-0.01em]">
+      <svg aria-hidden="true" width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M5 2 L25 2 L21 20 L1 20 Z" strokeLinejoin="round" />
+        <path d="M15 2 L11 20 M3 11 L23 11" />
+      </svg>
+      {siteConfig.name}
     </Link>
   );
 }
 
-function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+function Header({ onPhoto }: { onPhoto: boolean }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const white = onPhoto && !menuOpen;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          <BrandMark />
+    <header
+      className={`inset-x-0 top-0 z-30 ${onPhoto ? "absolute" : "relative"} ${white ? "text-white" : "bg-white text-foreground"}`}
+    >
+      <div className="wrap flex h-16 items-center justify-between md:h-20">
+        <BrandMark />
 
-          <nav className="hidden items-center gap-1 md:flex">
-            {siteConfig.navigation.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {item.label}
-              </a>
-            ))}
-            <a
-              href="/brf"
-              className="ml-2 rounded-lg bg-sky px-4 py-2 text-sm font-semibold text-white transition-colors hover:opacity-90"
-            >
-              BRF-kalkylator
+        <nav className="hidden gap-8 md:flex">
+          {siteConfig.navigation.map((item) => (
+            <a key={item.href} href={item.href} className="flex min-h-11 items-center underline-offset-4 hover:underline">
+              {item.label}
             </a>
-          </nav>
+          ))}
+        </nav>
 
-          <button
-            type="button"
-            aria-label="Meny"
-            className="rounded-lg p-2 text-muted-foreground hover:bg-accent md:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              {mobileMenuOpen ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              ) : (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              )}
-            </svg>
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav className="border-t border-border py-4 md:hidden">
-            <div className="flex flex-col gap-1">
-              {siteConfig.navigation.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-4 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </div>
-          </nav>
-        )}
+        <button
+          type="button"
+          aria-label="Meny"
+          aria-expanded={menuOpen}
+          className="-mr-2.5 flex h-11 w-11 items-center justify-center md:hidden"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <svg aria-hidden="true" width="24" height="18" viewBox="0 0 24 18" stroke="currentColor" strokeWidth="2">
+            {menuOpen ? <path d="M4 1 L20 17 M20 1 L4 17" /> : <path d="M0 3H24M0 15H24" />}
+          </svg>
+        </button>
       </div>
+
+      {menuOpen && (
+        <nav className="wrap border-b border-border pb-4 md:hidden">
+          {siteConfig.navigation.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-12 items-center border-t border-border text-lg"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }
@@ -99,58 +75,36 @@ function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border bg-secondary">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid gap-8 md:grid-cols-3">
-          <div>
-            <BrandMark />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Oberoende solcellskalkylator för svenska villaägare och bostadsrättsföreningar. Rita
-              ditt tak, få en uppskattning av besparing och återbetalning – och jämför offerter när
-              du är redo.
-            </p>
-          </div>
-
-          <div>
-            <h3 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
-              På sidan
-            </h3>
-            <ul className="mt-4 space-y-2">
-              {siteConfig.navigation.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
-              Transparens
-            </h3>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              Sidan innehåller annonslänkar (annonssamarbete). Vi kan få ersättning om du begär
-              offert via våra länkar – det kostar dig inget extra. Beräkningarna är uppskattningar;
-              den bindande offerten kommer från installatören.
-            </p>
-          </div>
+    <footer className="bg-foreground text-white">
+      <div className="wrap flex flex-col gap-8 py-14 md:py-16">
+        <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
+          <BrandMark />
+          <nav className="flex flex-wrap gap-x-8">
+            {siteConfig.navigation.map((item) => (
+              <a key={item.href} href={item.href} className="flex min-h-11 items-center underline-offset-4 hover:underline">
+                {item.label}
+              </a>
+            ))}
+          </nav>
         </div>
-
-        <div className="mt-12 border-t border-border pt-8">
-          <div className="flex flex-col items-center justify-between gap-3 md:flex-row">
-            <p className="text-sm text-muted-foreground">
-              © {currentYear} {siteConfig.name}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Beräkningar baserade på publika antaganden (Energimyndigheten, Skatteverket).
-              Uppdaterad juni 2026.
-            </p>
-          </div>
+        <p className="max-w-[65ch] text-base text-[#C9D3D8]">
+          Sidan innehåller annonslänkar (annonssamarbete). Vi kan få ersättning om du begär offert via oss.
+          Det kostar dig inget extra. Beräkningarna är uppskattningar; den bindande offerten kommer från
+          installatören.
+        </p>
+        <div className="flex flex-col gap-1 text-sm text-[#A9B6BD]">
+          <p>© {currentYear} {siteConfig.name}</p>
+          <p>
+            Takfoto:{" "}
+            <a href="https://openaerialmap.org/" className="underline underline-offset-2">
+              WeRobotics via OpenAerialMap
+            </a>
+            ,{" "}
+            <a href="https://creativecommons.org/licenses/by/4.0/deed.sv" className="underline underline-offset-2">
+              CC BY 4.0
+            </a>
+            . Beskuret, med inritade solpaneler.
+          </p>
         </div>
       </div>
     </footer>
@@ -158,11 +112,13 @@ function Footer() {
 }
 
 export function Layout() {
+  const [onPhoto, setOnPhoto] = useState(true);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="relative flex min-h-screen flex-col">
+      <Header onPhoto={onPhoto} />
       <main className="flex-1">
-        <Outlet />
+        <Outlet context={{ setOnPhoto } satisfies LayoutContext} />
       </main>
       <Footer />
       <ConsentBanner />
