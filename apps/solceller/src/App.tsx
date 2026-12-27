@@ -4,6 +4,7 @@ import HomePage from "./pages/index";
 import BrfPage from "./pages/brf";
 import VillaLandingPage from "./pages/villa";
 import BrfLandingPage from "./pages/brf-guide";
+import NotFoundPage from "./pages/not-found";
 
 /** Routes shared by the client (BrowserRouter) and prerender (StaticRouter) entries. */
 export function AppRoutes() {
@@ -15,6 +16,7 @@ export function AppRoutes() {
         { path: "/brf", element: <BrfPage /> },
         { path: "/villa", element: <VillaLandingPage /> },
         { path: "/brf/guide", element: <BrfLandingPage /> },
+        { path: "*", element: <NotFoundPage /> },
       ],
     },
   ]);

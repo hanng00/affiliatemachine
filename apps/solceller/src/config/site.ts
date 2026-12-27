@@ -21,18 +21,26 @@ export const siteConfig = {
   adtractionChannelId: registry.adtractionChannelId,
 
   // Meta
-  title: `Solcellskalkylator – rita på kartan, se besparing & grönt avdrag | ${brand}`,
+  title: `Solcellskalkylator – rita solceller på ditt tak | ${brand}`,
   description:
-    "Solcellskalkylator med karta: rita solceller på ditt tak och få en uppskattning av antal paneler, årsproduktion, besparing och återbetalningstid – inklusive grönt avdrag. Gratis, utan inloggning.",
+    "Sök din adress, markera taket och se direkt antal paneler, pris efter grönt avdrag, besparing och återbetalningstid. Gratis och utan inloggning.",
 
-  ogImage: "/og-image.png",
+  // Absolute, since link previews ignore relative addresses.
+  ogImage: `https://${registry.domain}/og-image.jpg`,
 
   navigation: [
     { label: "Villa", href: "/villa" },
     { label: "BRF", href: "/brf/guide" },
+    { label: "Så räknar vi", href: "/#sa-raknar-vi" },
     { label: "Grönt avdrag", href: "/#gront-avdrag" },
     { label: "Vanliga frågor", href: "/#faq" },
   ],
+
+  /**
+   * Who answers a lead. While null the site says "vi" and promises no reply time.
+   * `photo` is a path under public/.
+   */
+  contact: null as { name: string; replyWithin: string; photo?: string } | null,
 
   footerLinks: [] as { label: string; href: string }[],
 };

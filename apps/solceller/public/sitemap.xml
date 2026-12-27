@@ -2,22 +2,18 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://solkalkylatorn.se/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://solkalkylatorn.se/villa</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://solkalkylatorn.se/brf</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://solkalkylatorn.se/brf/guide</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-12-27</lastmod>
   </url>
 </urlset>

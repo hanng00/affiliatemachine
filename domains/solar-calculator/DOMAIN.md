@@ -23,7 +23,8 @@ nothing about React, Leaflet, or analytics.
 - ~0.19 kWp per m² usable roof; a panel ≈ 2 m² ≈ 0.42 kWp → sized in **whole panels**.
 - ~17 000 kr per installed kWp turnkey (villa average, 2026).
 - Grönt avdrag: 15 % of the install, max 50 000 kr/person (Skatteverket); owners split it.
-- Savings split self-consumed (retail price avoided) vs. sold surplus (lower sell price).
+- Savings split self-consumed (1.50 kr/kWh avoided) vs. sold surplus (0.50 kr/kWh). Own assumptions, set low
+  on purpose.
 
 These are deliberately conservative estimates, **not quotes**. The binding price always
 comes from the installer — the consuming app must never present output as a firm offer
@@ -35,6 +36,10 @@ comes from the installer — the consuming app must never present output as a fi
 avdrag arithmetic, payback range, usable-share sensitivity, and regional yield.
 
 ## Decision Log
+
+**(2026-12-27): 1.50 / 0.50 kr per kWh instead of 2.00 / 0.70**
+The old values were on the high side for 2027 and gave a 10 kW villa 10.7 years payback; it is now 14.5.
+Hannes chose the lower ones so the savings figure holds up against a real quote.
 
 **(initial): size by whole panels, not raw kWp**
 A roof fits an integer number of ~2 m² panels. Flooring to whole panels makes the kWp,

@@ -1,7 +1,8 @@
 # App: solceller
 
 > Interactive solar calculator (solkalkylatorn.se): the user types their address,
-> the satellite map zooms to their house, they **draw their roof**, and we instantly
+> the satellite map zooms to their house and **proposes their roof** (tap another house or drag over it to
+> correct it), and we instantly
 > estimate panels, production, savings, payback and grönt avdrag — then hand off to a
 > solceller quote-request lead-gen partner. Static — no Worker.
 
@@ -10,16 +11,23 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
 
 ## Composition
 
-- **React Router** (`BrowserRouter`) under a shared `Layout`, single live route `/` → `pages/index`.
+- **React Router** (`BrowserRouter`) under a shared `Layout`: `/`, `/villa`, `/brf`, `/brf/guide` and a not-found page.
+- `components/RoofTool.tsx` is the shared top of `/` and `/brf`: address search on a roof photo,
+  which the map + estimate (`Estimate.tsx`, `LeadCapture.tsx`) replace after a search. It tells
+  `Layout` whether the header lies on the photo.
 - The page **prerenders fully** (H1, "så funkar det", grönt-avdrag explainer, FAQ,
   WebSite + FAQPage JSON-LD) so it ranks without JS. The interactive parts are
   **client-only islands**, lazy-loaded so they never enter the SSR/prerender pass:
   - `components/RoofMap.tsx` — address geocode via `lib/geocode.ts` (Google Places
-    API New, Nominatim fallback) → Leaflet map on Google satellite tiles → `leaflet-draw`
-    polygon/rectangle → `@turf/area` computes the drawn roof area in m². Emits `onAreaChange(sqm)`.
+    API New, Nominatim fallback) → Leaflet map on Google satellite tiles → building
+    outlines from OSM (`lib/buildings.ts`) → proposed house, tap or brush to correct. Emits
+    `onAreaChange(sqm)` with the counted area and sketches example panels in it. Picking the house,
+    halving the roof and turning paint into a roof live in the domain (`roof-outline.ts`).
 - Business math lives in `@affiliate/solar-calculator` (domain), never in the app.
 - Config:
   - `src/config/site.ts` — name/domain/SEO/nav (GA4/GTM empty until provisioned).
+    `contact` (name, reply time, photo) is null until known; the copy then says "vi" and promises
+    no reply time.
   - `src/config/affiliates.ts` — the quote-partner lead card(s). **Placeholder tracking
     URLs** until a solar quote program is approved. This is the only money surface.
 - Consumes `@affiliate/analytics`, `@affiliate/seo`, `@affiliate/sites`, `@affiliate/solar-calculator`.
@@ -27,7 +35,7 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
 ## Build / Deploy
 
 Native Vite SSG (same pattern as the rest of the portfolio): client build → SSR build
-(`entry-server.tsx`) → `prerender.ts` writes the static `/`. Cloudflare Pages, no Worker.
+(`entry-server.tsx`) → `prerender.ts` writes one static file per route plus `404.html`. Cloudflare Pages, no Worker.
 `deploy` = `bun run build && npx wrangler pages deploy dist --project-name=solceller --branch=production`
 (`--branch=production` required, see other apps' notes).
 
@@ -50,6 +58,33 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
   for building footprints). Without `VITE_GOOGLE_MAPS_API_KEY` the search falls back to Nominatim.
 
 ## Decision Log
+
+**(2026-12-27): Flat HTML files, a real 404, and page numbers from the calculator**
+Pages were written as `villa/index.html`, which Cloudflare Pages serves at `/villa/` and redirects `/villa` to,
+so canonicals and the sitemap pointed at redirects. They are now `villa.html`. `404.html` replaces the
+`_redirects` catch-all, which Cloudflare ignored as a loop, so unknown addresses no longer return the home page
+with status 200. Prices, savings and payback on `/villa` and `/brf/guide` are computed by the domain package
+instead of typed in, because the old tables contradicted the tool. Official sources live in
+`src/config/sources.ts`; bump `factsChecked` only after rechecking them. No llms.txt: Google says it ignores it.
+
+**(2026-12-27): Proposed roof + brush instead of corner drawing; one roof side by default**
+The outline lookup took the first building Overpass listed within 30 m, which is not the nearest. It
+now takes the building the address lies in, else the nearest house. Visitors correct it by tapping a
+house or dragging roughly over (or around) the roof; that snaps to a known building when there is one.
+An existing marking can be extended or erased ("Sudda"), and corrections never snap back. The eraser only
+shows once there is something to erase, and the gesture is demonstrated until the first touch. The copy
+says "markera", never "måla", which reads like a painting service.
+The villa estimate counts the more southern half of the roof, split along its long side, because the
+whole footprint gave a median house 17.6 kWp. BRF still starts with the whole roof, since those are
+often flat. Both can be switched on the map.
+
+**(2026-12-27): Redesign around a roof photo; map loads after the search**
+White and fog surfaces, thin lines, one family (Familjen Grotesk), and orange only on the main
+button. The opening is a Swedish aerial photo with the outline and panels drawn as SVG
+(`RoofPhoto.tsx`), because drawing on your own roof is what sets the tool apart. Leaflet now loads
+on the first search instead of on every visit. The photo is CC BY 4.0, so the footer credit must
+stay as long as the photo does. The old "Din elkostnad per år" bars are gone: they showed the value
+of the solar production, not the visitor's bill.
 
 **(2026-06-13): Google Places API (New) for address search, Nominatim as fallback**
 Nominatim resolved small/partial Swedish addresses poorly (especially in smaller

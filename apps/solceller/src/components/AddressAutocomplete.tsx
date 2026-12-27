@@ -10,6 +10,7 @@ interface AddressAutocompleteProps {
   value: string;
   onChange: (value: string) => void;
   onSelect: (lat: number, lon: number, display: string) => void;
+  id: string;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -18,6 +19,7 @@ export function AddressAutocomplete({
   value,
   onChange,
   onSelect,
+  id,
   placeholder,
   disabled,
 }: AddressAutocompleteProps) {
@@ -91,6 +93,7 @@ export function AddressAutocomplete({
   return (
     <div ref={containerRef} className="relative flex-1">
       <input
+        id={id}
         type="text"
         value={value}
         onChange={(e) => handleInput(e.target.value)}
@@ -98,16 +101,15 @@ export function AddressAutocomplete({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
-        aria-label="Adress"
         aria-autocomplete="list"
         aria-expanded={open}
         autoComplete="off"
-        className="w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring"
+        className="field"
       />
       {open && suggestions.length > 0 && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 top-full z-[45] mt-1 max-h-60 overflow-auto rounded-xl border border-border bg-card shadow-lg"
+          className="absolute left-0 right-0 top-full z-[45] mt-1 max-h-60 overflow-auto rounded border border-input bg-card"
         >
           {suggestions.map((s, i) => (
             <li
@@ -118,20 +120,20 @@ export function AddressAutocomplete({
               onMouseEnter={() => setActiveIdx(i)}
               className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 ${
                 i === activeIdx
-                  ? "bg-primary/10"
+                  ? "bg-muted"
                   : "hover:bg-muted"
               }`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                   <circle cx="12" cy="10" r="3" />
                 </svg>
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-foreground">{s.primary}</span>
+                <span className="block truncate text-base font-medium text-foreground">{s.primary}</span>
                 {s.secondary && (
-                  <span className="block truncate text-xs text-muted-foreground">{s.secondary}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{s.secondary}</span>
                 )}
               </span>
             </li>

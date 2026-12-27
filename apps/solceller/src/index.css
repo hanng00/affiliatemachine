@@ -1,43 +1,91 @@
 @import "tailwindcss";
 
 @theme {
-  /* Solar editorial: warm sun-amber primary, deep ink, green = savings */
-  --color-border: #ECE4D8;
-  --color-input: #ECE4D8;
-  --color-ring: #F59E0B;
-  --color-background: #FCFAF6;
-  --color-foreground: #1C1410;
+  /* Seen from above: white and fog surfaces, ink text, panel blue for data.
+     Orange is reserved for the main button, always with ink text on it. */
+  --color-border: #D3DADD;
+  --color-input: #7D8990;
+  --color-ring: #14202B;
+  --color-background: #FFFFFF;
+  --color-foreground: #14202B;
 
-  /* Sun amber = "solenergi"; drives primary CTAs. Deep enough for white text. */
-  --color-primary: #D97706;
-  --color-primary-foreground: #FFFFFF;
+  --color-primary: #FF7A1A;
+  --color-primary-foreground: #14202B;
 
-  --color-secondary: #FBF3E6;
-  --color-secondary-foreground: #5A3B12;
+  --color-secondary: #F1F4F5;
+  --color-secondary-foreground: #14202B;
 
-  --color-accent: #FEF3E2;
-  --color-accent-foreground: #1C1410;
+  --color-accent: #F1F4F5;
+  --color-accent-foreground: #14202B;
 
-  --color-destructive: #DC2626;
+  --color-destructive: #B42318;
   --color-destructive-foreground: #FFFFFF;
 
-  --color-muted: #F5EEE3;
-  --color-muted-foreground: #79695A;
+  --color-muted: #F1F4F5;
+  --color-muted-foreground: #55626B;
 
   --color-card: #FFFFFF;
-  --color-card-foreground: #1C1410;
+  --color-card-foreground: #14202B;
 
-  /* Brand accents reused across the page */
-  --color-sky: #F59E0B;
-  --color-sky-soft: #FEF1D6;
-  --color-sun: #F59E0B;
-  --color-sun-soft: #FEF3C7;
-  --color-grass: #16A34A;
+  --color-panel: #1B2A41;
+  --color-panel-soft: #8FA6C4;
 
-  --radius: 1rem;
+  --radius: 4px;
 
-  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
-  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+
+@utility section {
+  padding-block: clamp(4rem, 8vw, 7rem);
+}
+
+@utility heading-2 {
+  font-size: clamp(1.875rem, 3.2vw, 2.75rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding-inline: 1.75rem;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  @media (hover: hover) {
+    &:hover { background: #FF8D3A; }
+  }
+  &:disabled { opacity: 0.6; }
+}
+
+@utility field {
+  width: 100%;
+  min-height: 3.5rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--color-foreground);
+  font-size: 1.125rem;
+  &::placeholder { color: #66737B; opacity: 1; }
+}
+
+@utility link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 html {
@@ -50,18 +98,22 @@ body {
   font-family: var(--font-sans);
   background-color: var(--color-background);
   color: var(--color-foreground);
-  line-height: 1.6;
+  font-size: 1.0625rem;
+  line-height: 1.5;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.02em;
-  color: #1C1410;
+}
+
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 *:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 3px solid var(--color-ring);
   outline-offset: 2px;
 }
 
@@ -70,24 +122,48 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--color-primary-foreground);
 }
 
-@keyframes rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
+/* The finger that shows how to mark the roof. Runs twice, then steps aside. */
+.gesture-demo {
+  animation: gesture-out 0.3s 5.2s forwards;
 }
 
-.rise {
-  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+.gesture-trail {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.6;
+  stroke-dasharray: 1 2;
+  animation: gesture-trail 2.6s ease-in-out 2 both;
+}
+
+.gesture-hand {
+  offset-path: path("M30 40H115L30 72H115");
+  offset-rotate: 0deg;
+  animation: gesture-hand 2.6s ease-in-out 2 both;
+}
+
+@keyframes gesture-trail {
+  from { stroke-dashoffset: 1; }
+  80%, to { stroke-dashoffset: 0; }
+}
+
+@keyframes gesture-hand {
+  from { offset-distance: 0%; }
+  80%, to { offset-distance: 100%; }
+}
+
+@keyframes gesture-out {
+  to { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise { animation: none; }
   html { scroll-behavior: auto; }
+  .gesture-demo, .gesture-trail, .gesture-hand { animation: none; }
+  .gesture-hand { offset-distance: 100%; }
 }
 
-/* Leaflet draw toolbar tweaks so it matches the theme and stays out of the way */
 .leaflet-container {
   font-family: var(--font-sans);
-}
-.leaflet-draw-toolbar a {
-  border-radius: 0.5rem !important;
 }

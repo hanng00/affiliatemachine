@@ -1141,6 +1141,68 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - metric: page_view ÷ session_start ≈ 1.2 on solceller; lead_step submit vs submit_error vs
   generate_lead tells whether the lead endpoint works. review on: 2026-12-24.
 
+### 2026-12-27 · solceller · CRO (redesign: roof photo, answer first, clearer lead form)
+- data (GA4, Dec 17–23): 24 users started the lead form, 0 finished. No test lead has been sent on
+  the live site yet, so a broken POST /lead is still not ruled out.
+- hypothesis: a calmer, more trustworthy page that says what happens with a lead, shows how the
+  numbers are made and puts the yearly saving first lifts estimate→lead. Requested by Hannes.
+- change: all four pages restyled. Address search on a photo opening, map + estimate after the search,
+  example panels drawn on the visitor's roof, "Så räknar vi" table fed by the calculator's own
+  assumptions, "Vi säljer inga solceller" section. Dropped the "över 180 personer" line and the
+  misleading "Din elkostnad per år" bars. Events unchanged (`roof_estimated`, `lead_step`,
+  `generate_lead`). SEO titles, FAQ schema and section headings kept; only the home H1 changed.
+- fixed on the way: the "Klar" button for hand-drawn roofs never appeared, and tapping it would have
+  left the map in drawing mode.
+- spend: 0 kr (photo is CC BY 4.0, credited in the footer).
+- note: many changes at once, so a lift can't be traced to one of them.
+- build: typecheck + build green, calculator tests green.
+- deploy: REQUESTED via PR (merge = deploy).
+- metric: `generate_lead` users ÷ `roof_estimated` users. Watch GSC clicks (155 per 28 d before).
+  review on: 7 days after deploy (CRO), 4 weeks after deploy (search).
+
+### 2026-12-27 · solceller · CRO (roof mapping: right house, one side, brush)
+- data: ran the live picking logic on 6,000 real Swedish houses (OSM outlines via Overture): right house
+  in about 19 %. Median house (122 m²) got 17.6 kWp / 255 000 kr from the whole footprint, against our own
+  "typical 8–10 kWp".
+- hypothesis: an estimate for the right house, at a believable size, and a rough brush instead of placing
+  corners lifts estimate→lead. Brush idea from Hannes.
+- change: proposes the building at the address (else nearest house), tap another house to switch, brush over
+  or around the roof, eraser, animated hint, "Ena sidan / Hela taket" switch. Villa counts half the roof by default, BRF the whole.
+- check: new logic on the same 6,000 houses: 100 % right when the address point is in the middle of the house,
+  95 % at 5 m off, 82 % at 10 m, 57 % at 15 m. How far off real address points are is not measured.
+- note: `roof_estimated` values drop by about half for villas from this deploy; don't read that as a change
+  in traffic. Overlaps the redesign bet above, so a lift can't be split between the two.
+- spend: 0 kr.
+- build: typecheck + build green, domain tests green.
+- deploy: REQUESTED via PR (merge = deploy).
+- metric: `generate_lead` users ÷ `roof_estimated` users. review on: 7 days after deploy.
+
+### 2026-12-27 · solceller · traffic (copy, crawl fixes, sourced guides) — DEPLOY REQUEST
+- data: GSC to Dec 22: 368 impr / 46 clicks / pos 9.0 per week. No per-query data in this session (ops token
+  lives on Hannes's Mac), so titles keep the terms the site already targets.
+- findings: canonicals and sitemap pointed at addresses that redirect (/villa → /villa/); unknown addresses
+  returned the home page with 200; `/villa` promised 8–10 years payback and "gratis el" while our own calculator
+  gave 10.7; unsourced claims (+10–14 % property value, "låg risk" return, battery payback); BRF pages said IMD
+  gives full VAT deduction, which Skatteverket limits for housing.
+- hypothesis: one address per page, shorter titles, 2027 content before New Year, answers first and official
+  sources next to each claim lift impressions and clicks, also in AI answers. Requested by Hannes.
+- change: all four pages rewritten, tables computed by `domains/solar-calculator`, payback shown for the calculator's and
+  a higher electricity price, 404 page, sitemap lastmod, Article markup with the site as publisher.
+  Home H1, lead form and events unchanged.
+- overlaps the redesign + roof mapping bets from the same day, so a lift can't be split between them.
+- spend: 0 kr. build: typecheck + build green; addresses checked with `wrangler pages dev`.
+- deploy: REQUESTED via PR (merge = deploy).
+- calculator: own use 2.00 → 1.50 kr and sold power 0.70 → 0.50 kr per kWh (villa and BRF), chosen by Hannes on
+  Dec 27. A 10 kW payback goes from 10.7 to 14.5 years and shown savings drop about 26 %, so `roof_estimated`
+  values drop too, and lead rates before and after aren't directly comparable.
+- metric: GSC impressions + clicks on /villa, /brf, /brf/guide. review on: 2027-01-24.
+
+### 2026-12-27 · solceller · brand (favicon, home screen icon, share image)
+- change: favicon redrawn from the new logo, added a home screen icon, and added the share image. The
+  pages pointed at `/og-image.png`, which never existed, with a relative address that link previews ignore.
+- note: the other sites also use a relative `/og-image.png`; not touched here.
+- build: typecheck + build green. spend: 0 kr. deploy: REQUESTED via PR (merge = deploy).
+
 ### 2026-12-24 · solceller · review of 2026-12-17 measurement bet
 - data (Dec 17–23 GA4, to Dec 22 GSC): 40 sessions, page_view ÷ session_start = 1.19 for the
   full days after deploy (was 2.34). activation 32, form_start 24, lead_step 7 (5 users),
