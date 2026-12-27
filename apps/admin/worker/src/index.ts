@@ -12,6 +12,10 @@ import {
 
 type Bindings = ProviderEnv & {
   ASSETS: Fetcher;
+  /** solkalkylatorn.se leads, written by the solceller worker. */
+  LEADS: KVNamespace;
+  /** Key for GET /api/leads. Unset → the endpoint is off (404). */
+  LEADS_PASSWORD?: string;
 };
 
 // The admin owns no data: the site list is the shared @affiliate/sites registry
@@ -406,6 +410,52 @@ app.get("/api/sites/:id/metrics", async (c) => {
 app.post("/api/cache/clear", (c) => {
   cacheVersion++;
   return c.json({ ok: true, cacheVersion });
+});
+
+// Leads hold names, emails, phone numbers and home addresses, and the admin has
+// no login of its own, so this one route needs a key, checked here on the server.
+const MAX_WRONG_KEYS_PER_DAY = 20;
+
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  // Compare digests so the check takes the same time however much matches.
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(given)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+app.get("/api/leads", async (c) => {
+  c.header("Cache-Control", "no-store");
+  // The key is the LEADS_PASSWORD Worker secret. The repo is public, so it
+  // must never be written in code. Unset → the list stays closed.
+  const expected = c.env.LEADS_PASSWORD;
+  if (!expected || !c.env.LEADS) return c.json({ error: "not_configured" }, 404);
+  // The key is short and readable, so cap wrong guesses: after
+  // MAX_WRONG_KEYS_PER_DAY misses the list is closed for everyone until the
+  // next UTC day. Counted in the same KV (eventually consistent, so a burst
+  // can overshoot slightly; still caps guessing at a few dozen a day).
+  const failKey = `authfail:${new Date().toISOString().slice(0, 10)}`;
+  const fails = Number((await c.env.LEADS.get(failKey)) ?? 0);
+  if (fails >= MAX_WRONG_KEYS_PER_DAY) return c.json({ error: "locked" }, 429);
+
+  const given = (c.req.header("Authorization") ?? "").replace(/^Bearer /, "");
+  if (!given || !(await sameSecret(given, expected))) {
+    await c.env.LEADS.put(failKey, String(fails + 1), { expirationTtl: 2 * 24 * 60 * 60 });
+    return c.json({ error: "wrong_key" }, 401);
+  }
+
+  const list = await c.env.LEADS.list({ prefix: "lead:" });
+  const leads = (
+    await Promise.all(list.keys.map((k) => c.env.LEADS.get(k.name, "json")))
+  ).filter(Boolean) as { createdAt: string }[];
+  leads.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return c.json({ leads });
 });
 
 const api = app;

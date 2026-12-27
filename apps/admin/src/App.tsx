@@ -4,6 +4,7 @@ import { CompareSelector } from "./components/CompareSelector";
 import { SummaryCards } from "./components/SummaryCards";
 import { PropertiesTable } from "./components/PropertiesTable";
 import { ProfitHero } from "./components/ProfitHero";
+import { LeadsPage } from "./components/LeadsPage";
 import type { Period, CompareMode, SitesResponse } from "./types";
 
 const API_BASE = "/api";
@@ -112,8 +113,22 @@ function LoadingSkeleton() {
           avgRpc: 0,
           avgPosition: 0,
           changes: {
-            mom: { clicks: 0, impressions: 0, revenue: 0, clicksPercent: 0, impressionsPercent: 0, revenuePercent: 0 },
-            yoy: { clicks: 0, impressions: 0, revenue: 0, clicksPercent: 0, impressionsPercent: 0, revenuePercent: 0 },
+            mom: {
+              clicks: 0,
+              impressions: 0,
+              revenue: 0,
+              clicksPercent: 0,
+              impressionsPercent: 0,
+              revenuePercent: 0,
+            },
+            yoy: {
+              clicks: 0,
+              impressions: 0,
+              revenue: 0,
+              clicksPercent: 0,
+              impressionsPercent: 0,
+              revenuePercent: 0,
+            },
           },
         }}
         compareMode="mom"
@@ -126,6 +141,7 @@ function LoadingSkeleton() {
 
 export default function App() {
   const { period, compareMode } = getParams();
+  const onLeads = window.location.pathname === "/leads";
 
   return (
     <div className="min-h-screen bg-background">
@@ -133,7 +149,12 @@ export default function App() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-violet-600 shadow-sm">
-              <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                className="h-5 w-5 text-white"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -147,19 +168,33 @@ export default function App() {
               <p className="text-xs text-muted-foreground">Revenue operations</p>
             </div>
           </div>
-          <RefreshButton />
+          <div className="flex items-center gap-2">
+            <a
+              href={onLeads ? "/" : "/leads"}
+              className="rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground shadow-sm hover:bg-secondary"
+            >
+              {onLeads ? "Dashboard" : "Leads"}
+            </a>
+            {!onLeads && <RefreshButton />}
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <PeriodSelector value={period} onChange={(p) => setParams(p, compareMode)} />
-          <CompareSelector value={compareMode} onChange={(mode) => setParams(period, mode)} />
-        </div>
+        {onLeads ? (
+          <LeadsPage />
+        ) : (
+          <>
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <PeriodSelector value={period} onChange={(p) => setParams(p, compareMode)} />
+              <CompareSelector value={compareMode} onChange={(mode) => setParams(period, mode)} />
+            </div>
 
-        <Suspense fallback={<LoadingSkeleton />}>
-          <Dashboard period={period} compareMode={compareMode} />
-        </Suspense>
+            <Suspense fallback={<LoadingSkeleton />}>
+              <Dashboard period={period} compareMode={compareMode} />
+            </Suspense>
+          </>
+        )}
       </main>
     </div>
   );

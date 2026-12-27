@@ -11,7 +11,10 @@
 		"directory": "./dist",
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application"
-	}
+	},
+	// solkalkylatorn.se leads (same namespace the solceller worker writes to).
+	// Read only by GET /api/leads, which needs a key (see worker/src/index.ts).
+	"kv_namespaces": [{ "binding": "LEADS", "id": "1ccc7331a20544a1a778a0a1a7da3e11" }]
 	// No database: the site list is the shared @affiliate/sites registry (compiled
 	// into the Worker) and every metric is read live from GA4/GSC/Adtraction and
 	// edge-cached for 24h (no cron, no persistence). Durable history, if ever
