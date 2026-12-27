@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(__dirname, "dist");
 
-// Single-route tool. The page prerenders fully so it ranks without JS; the
-// interactive map + 3D house hydrate on top.
-const routes = ["/", "/brf", "/villa", "/brf/guide"];
+// The pages prerender fully so they rank without JS; the interactive map hydrates
+// on top. They are written as villa.html, not villa/index.html: Cloudflare Pages
+// serves the former at /villa (the canonical URL) and redirects /villa to /villa/
+// for the latter. 404.html makes unknown addresses answer 404 instead of the home page.
+const routes = ["/", "/brf", "/villa", "/brf/guide", "/404"];
 
 const template = fs.readFileSync(path.resolve(dist, "index.html"), "utf-8");
 const { render } = await import(
@@ -24,7 +26,7 @@ for (const url of routes) {
   const filePath =
     url === "/"
       ? path.resolve(dist, "index.html")
-      : path.resolve(dist, `.${url}`, "index.html");
+      : path.resolve(dist, `.${url}.html`);
 
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, page);

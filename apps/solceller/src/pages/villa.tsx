@@ -1,49 +1,76 @@
 import { Link } from "react-router-dom";
 import { SEOHead, SchemaScript, canonicalUrl } from "@affiliate/seo";
+import { calculateSolar, defaultAssumptions as a, formatSek, regions } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
+import { factsChecked, sources } from "@/config/sources";
+import { ArticleSchema } from "@/components/ArticleSchema";
+import { aboutKwh, aboutSek, formatNumber, krPerKwh } from "@/components/Estimate";
+import { Faq } from "@/components/Faq";
 import { PhotoHero } from "@/components/RoofPhoto";
+import { SourceLink } from "@/components/SourceLink";
 
+const headline = "Solceller för villa 2027: pris, grönt avdrag och återbetalning";
 const description =
-  "Räkna ut vad solceller kostar och sparar för just ditt hus. Rita taket, se besparing och återbetalning inklusive grönt avdrag. Jämför offerter gratis.";
+  "Vad kostar solceller till villan 2027, och när har de betalat sig? Pris för 5–15 kW, grönt avdrag på 15 % och en kalkyl för ditt eget tak.";
+
+/** Everything below comes from the calculator, so the page and the tool never disagree. */
+const system = (panels: number, assumptions = a) =>
+  calculateSolar({ roofAreaSqm: panels * a.panelAreaSqm, usableShare: 1 }, assumptions);
+
+const sizes = [
+  { label: "5 kW", ...system(12) },
+  { label: "8 kW", ...system(19) },
+  { label: "10 kW", ...system(24) },
+  { label: "15 kW", ...system(36) },
+];
+const typical = sizes[2];
+
+const higher = { electricityPrice: 2, sellPrice: 0.7 };
+const payback = regions.map((r) => {
+  const local = { ...a, kwhPerKwpYear: r.kwhPerKwpYear };
+  return {
+    label: r.label,
+    ours: system(24, local).paybackYears,
+    higher: system(24, { ...local, ...higher }).paybackYears,
+  };
+});
+const allYears = payback.flatMap((p) => [p.ours, p.higher]);
+const paybackRange = `${Math.floor(Math.min(...allYears))}–${Math.ceil(Math.max(...allYears))} år`;
 
 const faqs = [
   {
-    question: "Vad kostar solceller för en villa 2026?",
-    answer:
-      "Ett komplett solcellssystem för en villa kostar 13 000–18 000 kr per installerad kW inklusive installation och moms. En normalvilla väljer oftast en 10 kW-anläggning, vilket ger ungefär 120 000–180 000 kr före grönt avdrag. Med grönt avdrag på 15 % sänks priset direkt på fakturan.",
+    question: "Vad kostar solceller för en villa?",
+    answer: `En anläggning på 10 kW kostar ungefär ${aboutSek(typical.grossCost)} före och ${aboutSek(typical.netCost)} efter grönt avdrag, om man räknar med ${formatSek(a.costPerKwp)} per kWp inklusive moms och installation. Större anläggningar brukar kosta mindre per kW.`,
   },
   {
-    question: "Lönar sig solceller 2026?",
-    answer:
-      "För de flesta villaägare ja. En normalvilla får en återbetalningstid på 8–10 år och en årlig avkastning på 8–12 % skattefritt. Efter återbetalningen har du i praktiken gratis el i 15–20 år till. Sedan skattereduktionen för såld överskottsel försvann 1 januari 2026 är egenanvändning viktigare än någonsin.",
+    question: "Lönar sig solceller 2027?",
+    answer: `Det beror på elpriset, var du bor och hur mycket av solelen du använder själv. I våra räkneexempel tar det ${paybackRange} innan anläggningen har betalat sig. Den blir mer lönsam ju mer av elen du använder själv.`,
   },
   {
-    question: "Hur fungerar grönt avdrag för solceller 2026?",
+    question: "Hur mycket el ger 10 kW solceller?",
+    answer: `Ungefär ${aboutKwh(typical.annualKwh)} per år i Mellansverige. Energimyndigheten anger 800–1 100 kWh per kW och år för ett tak mot söder utan skugga. Mot öster eller väster blir det mindre.`,
+  },
+  {
+    question: "Vem kan få grönt avdrag för solceller?",
     answer:
-      "Som privatperson får du 15 % skattereduktion på kostnaden för material och arbete, upp till 50 000 kr per person och år. Bor ni två kan ni dela och få upp till 100 000 kr i avdrag. Avdraget dras direkt på fakturan av installatören.",
+      "Du ska ha fyllt 18 år senast vid årets slut och äga bostaden när arbetet utförs. Företaget som installerar ska vara godkänt för F-skatt. Avdraget är 15 % av kostnaden för arbete och material, högst 50 000 kr per person och år.",
   },
 ];
+
+const cell = "whitespace-nowrap py-3.5 pr-6";
 
 export default function VillaLandingPage() {
   return (
     <>
       <SEOHead
-        title="Solceller för villa 2026 – kalkylator, grönt avdrag & offerter | Solkalkylatorn"
+        title="Solceller villa 2027: pris och återbetalning | Solkalkylatorn"
         description={description}
         canonical={canonicalUrl(siteConfig.domain, "/villa")}
         ogImage={siteConfig.ogImage}
+        ogType="article"
         siteName={siteConfig.name}
       />
-
-      <SchemaScript
-        schema={{
-          type: "Article",
-          headline: "Solceller för villa 2026 – kalkylator, grönt avdrag och offerter",
-          description,
-          author: siteConfig.name,
-          datePublished: "2026-01-15",
-        }}
-      />
+      <ArticleSchema headline={headline} description={description} path="/villa" />
       <SchemaScript
         schema={{
           type: "BreadcrumbList",
@@ -57,229 +84,166 @@ export default function VillaLandingPage() {
 
       <PhotoHero title="Solceller för din villa">
         <p className="text-lg">
-          Rita in ditt tak på kartan och se direkt hur mycket du kan spara, inklusive grönt avdrag på 15 %.
+          Sök din adress, markera taket och se vad solceller kostar och sparar på just ditt hus.
         </p>
         <Link to="/" className="btn mt-5 w-full sm:w-auto">
-          Rita mitt tak
+          Räkna på mitt tak
         </Link>
       </PhotoHero>
 
-      {/* Benefits */}
-      <section id="fordelar" className="bg-secondary">
-        <div className="wrap section">
-          <div className="max-w-5xl">
-            <h2 className="heading-2">
-              Varför solceller på villan?
-            </h2>
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {[
-                {
-                  title: "Sänk elräkningen",
-                  text: "En typisk villa sparar 15 000–25 000 kr per år. Med grönt avdrag (15 %) blir återbetalningstiden 8–12 år — sedan är elen gratis.",
-                },
-                {
-                  title: "Öka husets värde",
-                  text: "Studier visar att bostäder med solceller säljs till ett premium. Köpare värderar energieffektivitet allt högre.",
-                },
-                {
-                  title: "Minska klimatavtrycket",
-                  text: "En genomsnittlig villaanläggning undviker ca 500 kg CO₂ per år — utan att du behöver ändra din livsstil.",
-                },
-              ].map((b) => (
-                <div key={b.title} className="border-t border-foreground pt-4">
-                  <h3 className="mt-3 text-lg">{b.title}</h3>
-                  <p className="mt-2 text-base text-muted-foreground">{b.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* The answer first */}
+      <section id="kort" className="wrap section grid gap-x-20 gap-y-5 lg:grid-cols-[2fr_3fr]">
+        <h2 className="heading-2">Kort om solceller på villan</h2>
+        <div className="max-w-[65ch]">
+          <ul className="list-disc space-y-3 pl-5">
+            <li>
+              <strong className="font-semibold">Pris:</strong> ungefär {aboutSek(typical.netCost)} för 10 kW efter
+              grönt avdrag.
+            </li>
+            <li>
+              <strong className="font-semibold">El:</strong> ungefär {aboutKwh(typical.annualKwh)} per år från{" "}
+              {typical.panels} paneler i Mellansverige.
+            </li>
+            <li>
+              <strong className="font-semibold">Återbetalning:</strong> {paybackRange} i våra räkneexempel, beroende
+              på elpris och var du bor.
+            </li>
+            <li>
+              <strong className="font-semibold">Grönt avdrag:</strong> 15 % av kostnaden, högst 50 000 kr per person
+              och år.
+            </li>
+          </ul>
+          <p className="mt-5 text-base text-muted-foreground">Uppgifterna kontrollerades {factsChecked.label}.</p>
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="wrap section">
-        <div className="max-w-5xl">
-          <h2 className="heading-2">
-            Så funkar kalkylatorn
-          </h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {[
-              { n: "1", t: "Sök din adress", d: "Vi zoomar in på ditt hus med satellitbild från Google." },
-              { n: "2", t: "Rita taket", d: "Markera ytan — vi räknar fram paneler, kWp och kostnad." },
-              { n: "3", t: "Se din besparing", d: "Elkostnad, besparing och återbetalning med grönt avdrag." },
-            ].map((s) => (
-              <div key={s.n} className="flex gap-4">
-                <span className="w-6 shrink-0 text-lg font-semibold">
-                  {s.n}
-                </span>
-                <div>
-                  <h3 className="text-lg">{s.t}</h3>
-                  <p className="mt-1 text-base text-muted-foreground">{s.d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10">
-            <Link
-              to="/"
-              className="btn mt-6"
-            >
-              Prova kalkylatorn
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Price table — captures "vad kostar solceller", "solceller pris 2026", "solcellspaket pris" */}
-      <section id="priser" className="bg-background">
+      {/* Price table — captures "vad kostar solceller", "solceller pris", "solceller 10 kw pris" */}
+      <section id="priser" className="bg-secondary">
         <div className="wrap section">
           <div className="max-w-5xl">
-            <h2 className="heading-2">
-              Vad kostar solceller 2026?
-            </h2>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              Ett komplett solcellssystem för en villa kostar <strong className="text-foreground">13 000–18 000 kr per
-              installerad kW</strong> inklusive installation och moms. En normalvilla väljer oftast en 10 kW-anläggning.
-              Med grönt avdrag (15 %) sänks priset direkt på fakturan.
+            <h2 className="heading-2">Vad kostar solceller till en villa?</h2>
+            <p className="mt-4 max-w-[65ch] text-muted-foreground">
+              Vi räknar med {formatSek(a.costPerKwp)} per kWp, inklusive moms och installation. Som jämförelse anger{" "}
+              <SourceLink source={sources.anlaggning} /> ungefär 92 500 kr för 5 kW och 225 000 kr för 15 kW. Små
+              anläggningar kostar alltså mer per kW och stora mindre.
             </p>
             <div className="mt-8 overflow-x-auto">
               <table className="w-full min-w-[44rem] text-left text-base">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="py-3.5 pr-6 font-semibold">Storlek</th>
-                    <th className="py-3.5 pr-6 font-semibold">Paneler</th>
-                    <th className="py-3.5 pr-6 font-semibold">Pris före avdrag</th>
-                    <th className="py-3.5 pr-6 font-semibold">Efter grönt avdrag</th>
-                    <th className="py-3.5 pr-6 font-semibold">Återbetalning</th>
+                    {["Storlek", "Efter grönt avdrag", "Före avdrag", "Besparing per år", "Paneler", "El per år"].map((h) => (
+                      <th key={h} scope="col" className={`${cell} font-semibold`}>{h}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {[
-                    { size: "5 kW (mindre villa)", panels: "13–15 st", gross: "80 000–110 000 kr", net: "68 000–94 000 kr", payback: "11–13 år" },
-                    { size: "8 kW (medelvilla)", panels: "19–21 st", gross: "100 000–130 000 kr", net: "85 000–111 000 kr", payback: "9–11 år" },
-                    { size: "10 kW (normalvilla)", panels: "24–26 st", gross: "120 000–180 000 kr", net: "102 000–153 000 kr", payback: "8–10 år" },
-                    { size: "15 kW (stor villa)", panels: "33–39 st", gross: "175 000–240 000 kr", net: "149 000–204 000 kr", payback: "7–9 år" },
-                  ].map((r) => (
-                    <tr key={r.size} className="text-foreground">
-                      <td className="py-3.5 pr-6 font-medium">{r.size}</td>
-                      <td className="py-3.5 pr-6 text-muted-foreground">{r.panels}</td>
-                      <td className="py-3.5 pr-6">{r.gross}</td>
-                      <td className="py-3.5 pr-6 font-semibold">{r.net}</td>
-                      <td className="py-3.5 pr-6">{r.payback}</td>
+                  {sizes.map((s) => (
+                    <tr key={s.label}>
+                      <th scope="row" className={`${cell} font-medium`}>{s.label}</th>
+                      <td className={`${cell} font-semibold`}>{aboutSek(s.netCost)}</td>
+                      <td className={cell}>{aboutSek(s.grossCost)}</td>
+                      <td className={cell}>{aboutSek(s.annualSavings)}</td>
+                      <td className={cell}>{s.panels} st</td>
+                      <td className={cell}>{aboutKwh(s.annualKwh)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-base text-muted-foreground">
-              Riktvärden 2026 inkl. moms och grönt avdrag 15 %. Källa: Solguide.se, Elprisguiden.nu, Solceller24.se.
-              Spann = lägsta–högsta offert beroende på taktyp, region och tillverkare. Rita ditt tak ovan för en
-              uppskattning för just ditt hus.
+            <p className="mt-3 max-w-[65ch] text-base text-muted-foreground">
+              Uppskattningar för Mellansverige med samma antaganden som i kalkylatorn.{" "}
+              <a href="/#sa-raknar-vi" className="underline underline-offset-2">Se alla antaganden</a>. Priset du
+              betalar står i offerten från installatören.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Lönar sig solceller — captures "lönar sig solceller", "är solceller lönsamt" */}
-      <section className="bg-secondary">
-        <div className="wrap section">
-          <div className="max-w-3xl">
-            <h2 className="heading-2">
-              Lönar sig solceller 2026?
-            </h2>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              Ja — för de flesta villaägare är solceller en av de tryggaste investeringarna du kan göra. En
-              normalvilla får en <strong className="text-foreground">återbetalningstid på 8–10 år</strong> och en årlig
-              avkastning på 8–12 %, skattefritt. Efter återbetalningen har du i praktiken gratis el i 15–20 år till.
+      {/* Lönar sig solceller — captures "lönar sig solceller", "återbetalningstid solceller" */}
+      <section id="lonsamhet" className="wrap section">
+        <div className="max-w-5xl">
+          <h2 className="heading-2">Lönar sig solceller 2027?</h2>
+          <div className="mt-4 max-w-[65ch] space-y-4 text-muted-foreground">
+            <p>
+              Det beror mest på vad elen är värd för dig. El du använder själv ersätter el du annars hade köpt, med
+              elpris, elnätsavgift, energiskatt och moms. El du säljer ger betydligt mindre. Skattereduktionen på
+              60 öre per kWh för såld el togs bort den 1 januari 2026, så din egen användning spelar större roll nu.
             </p>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              Sedan 1 januari 2026 är skattereduktionen på 60 öre/kWh för såld överskottsel borta. Det gör
-              <strong className="text-foreground"> egenanvändning viktigare än någonsin</strong> — den el du producerar
-              och använder själv är värd 2–3 kr/kWh (du slipper elpris, nätavgift, energiskatt och moms), medan såld el
-              bara ger 40–90 öre/kWh. Ju mer du använder själv, desto snabbare betalar anläggningen av sig.
+            <p>
+              Tabellen visar hur lång tid det tar innan 10 kW har betalat sig, efter grönt avdrag. Kalkylatorn räknar
+              med {krPerKwh(a.electricityPrice)} för el du slipper köpa och{" "}
+              {formatNumber(a.sellPrice * 100)} öre för el du säljer. Den andra kolumnen
+              visar {krPerKwh(higher.electricityPrice)} och {formatNumber(higher.sellPrice * 100)} öre.
             </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                { label: "Bankkonto", value: "2–3 %", note: "ränta" },
-                { label: "Börsen", value: "~7 %", note: "snitt, med risk" },
-                { label: "Solceller", value: "8–12 %", note: "skattefritt, låg risk" },
-              ].map((c) => (
-                <div key={c.label} className="border-t border-foreground pt-4">
-                  <div className="text-base text-muted-foreground">{c.label}</div>
-                  <div className="mt-0.5 text-2xl font-semibold">{c.value}</div>
-                  <div className="text-base text-muted-foreground">{c.note}</div>
-                </div>
-              ))}
-            </div>
+          </div>
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full max-w-3xl text-left text-base">
+              <thead>
+                <tr className="border-b border-border">
+                  {["Var du bor", "Som i kalkylatorn", "Med högre elpris"].map((h) => (
+                    <th key={h} scope="col" className={`${cell} whitespace-normal align-bottom font-semibold`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {payback.map((p) => (
+                  <tr key={p.label}>
+                    <th scope="row" className={`${cell} font-medium`}>{p.label}</th>
+                    <td className={cell}>{formatNumber(p.ours)} år</td>
+                    <td className={cell}>{formatNumber(p.higher)} år</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 max-w-[65ch] text-base text-muted-foreground">
+            Vi antar att du använder {formatNumber(a.selfConsumptionShare * 100)} % av solelen själv. Lån, service och
+            byte av växelriktare ingår inte.
+          </p>
+        </div>
+      </section>
+
+      {/* Grönt avdrag + what changes at new year */}
+      <section id="gront-avdrag" className="bg-secondary">
+        <div className="wrap section grid gap-x-20 gap-y-5 lg:grid-cols-[2fr_3fr]">
+          <h2 className="heading-2">Grönt avdrag och regler 2027</h2>
+          <div className="max-w-[65ch] space-y-4">
+            <p>
+              Grönt avdrag för solceller är 15 % av kostnaden för arbete och material, högst 50 000 kr per person och
+              år. Du ska äga bostaden när arbetet utförs, och företaget ska vara godkänt för F-skatt. Vid fast pris
+              räknas 97 % av totalpriset som arbete och material, så avdraget blir 14,55 % av hela priset. Källa:{" "}
+              <SourceLink source={sources.gronTeknik} />.
+            </p>
+            <p>
+              I exemplet på 10 kW är avdraget {aboutSek(typical.greenDeduction)}. Det ryms inom taket för en person,
+              så ni behöver inte vara två ägare för att få hela summan.
+            </p>
+            <p>
+              Den 1 januari 2027 försvinner också de särskilda reglerna om elnätsavgifter för små elproducenter. Ditt
+              elnätsföretag bestämmer om det kostar något att mata in el. Fråga dem innan du skriver på. Källa:{" "}
+              <SourceLink source={sources.inmatning} />.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Grönt avdrag */}
-      <section className="bg-background">
-        <div className="wrap section">
-          <div className="max-w-3xl">
-            <h2 className="heading-2">Grönt avdrag 2026</h2>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              Som privatperson får du <strong className="text-foreground">15 % skattereduktion</strong> på kostnaden
-              för material och arbete — upp till 50 000 kr per person och år. Bor ni två kan ni dela: upp till
-              100 000 kr i avdrag. Avdraget dras direkt på fakturan av installatören.
-            </p>
-            <div className="mt-6 border-t border-foreground pt-4">
-              <h3 className="text-lg">Räkneexempel</h3>
-              <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-                <div>
-                  <div className="text-base text-muted-foreground">Installationskostnad</div>
-                  <div className="text-lg font-semibold">170 000 kr</div>
-                </div>
-                <div>
-                  <div className="text-base text-muted-foreground">Grönt avdrag (15 %)</div>
-                  <div className="text-lg font-semibold">−25 500 kr</div>
-                </div>
-                <div>
-                  <div className="text-base text-muted-foreground">Nettopris</div>
-                  <div className="text-lg font-semibold">144 500 kr</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <Faq title="Vanliga frågor om solceller på villa" questions={faqs} />
 
       {/* Cross-segment link — captures BRF visitors who landed on villa */}
-      <section className="bg-background">
-        <div className="wrap section">
-          <div className="flex flex-wrap items-center gap-x-12 gap-y-2 border-t border-foreground pt-6">
-            <div className="flex-1">
-              <h3 className="text-lg">Bor du i en bostadsrättsförening?</h3>
-              <p className="mt-0.5 text-base text-muted-foreground">
-                BRF:er har andra förutsättningar — momsavdrag, IMD och stordriftsfördelar. Vi har en egen kalkylator.
-              </p>
-            </div>
-            <Link
-              to="/brf/guide"
-              className="link flex min-h-11 items-center"
-            >
-              Solceller för BRF
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="wrap section">
-        <div className="max-w-2xl">
-          <h2 className="heading-2">Redo att ta reda på vad du sparar?</h2>
-          <p className="mt-3 text-base text-muted-foreground">
-            Det tar under en minut. Rita ditt tak och se resultatet direkt — helt gratis.
-          </p>
-          <Link
-            to="/"
-            className="btn mt-6"
-          >
-            Starta kalkylatorn
+      <section className="wrap section pt-0">
+        <h2 className="heading-2">Vad skulle ditt tak ge?</h2>
+        <p className="mt-3 max-w-[65ch] text-muted-foreground">
+          Sök adressen och markera taket. Du ser hela kalkylen innan du lämnar några uppgifter.
+        </p>
+        <Link to="/" className="btn mt-6">
+          Räkna på mitt tak
+        </Link>
+        <p className="mt-8">
+          Bor du i bostadsrätt?{" "}
+          <Link to="/brf/guide" className="link">
+            Läs om solceller för BRF
           </Link>
-        </div>
+        </p>
       </section>
     </>
   );

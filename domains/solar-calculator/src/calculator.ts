@@ -13,7 +13,8 @@
  *    of usable roof. We size by usable area and round to whole panels.
  *  - System cost: ~17 000 kr per installed kWp (WattLab 2026 villa average).
  *  - Grönt avdrag: 15 % tax reduction on the install, max 50 000 kr/person.
- *  - Self-consumption vs. sold surplus priced separately (sold el is worth less).
+ *  - Self-consumption vs. sold surplus priced separately: 1.50 and 0.50 kr/kWh. Our own cautious
+ *    assumption for 2027 (published calculations: 1.40–2.00 and 0.45–0.49 kr/kWh).
  */
 
 export interface SolarAssumptions {
@@ -49,8 +50,8 @@ export const defaultAssumptions: SolarAssumptions = {
   greenDeductionRate: 0.15,
   greenDeductionMaxPerPerson: 50_000,
   owners: 2,
-  electricityPrice: 2.0,
-  sellPrice: 0.7,
+  electricityPrice: 1.5,
+  sellPrice: 0.5,
   selfConsumptionShare: 0.55,
   panelAreaSqm: 2.0,
   panelKwp: 0.42,
@@ -72,8 +73,8 @@ export const brfAssumptions: SolarAssumptions = {
   greenDeductionRate: 0,
   greenDeductionMaxPerPerson: 0,
   owners: 1,
-  electricityPrice: 2.0,
-  sellPrice: 0.7,
+  electricityPrice: 1.5,
+  sellPrice: 0.5,
   selfConsumptionShare: 0.7,
   panelAreaSqm: 2.0,
   panelKwp: 0.42,

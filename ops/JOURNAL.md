@@ -1177,6 +1177,26 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - deploy: REQUESTED via PR (merge = deploy).
 - metric: `generate_lead` users ÷ `roof_estimated` users. review on: 7 days after deploy.
 
+### 2026-12-27 · solceller · traffic (copy, crawl fixes, sourced guides) — DEPLOY REQUEST
+- data: GSC to Dec 22: 368 impr / 46 clicks / pos 9.0 per week. No per-query data in this session (ops token
+  lives on Hannes's Mac), so titles keep the terms the site already targets.
+- findings: canonicals and sitemap pointed at addresses that redirect (/villa → /villa/); unknown addresses
+  returned the home page with 200; `/villa` promised 8–10 years payback and "gratis el" while our own calculator
+  gave 10.7; unsourced claims (+10–14 % property value, "låg risk" return, battery payback); BRF pages said IMD
+  gives full VAT deduction, which Skatteverket limits for housing.
+- hypothesis: one address per page, shorter titles, 2027 content before New Year, answers first and official
+  sources next to each claim lift impressions and clicks, also in AI answers. Requested by Hannes.
+- change: all four pages rewritten, tables computed by `domains/solar-calculator`, payback shown for the calculator's and
+  a higher electricity price, 404 page, sitemap lastmod, Article markup with the site as publisher.
+  Home H1, lead form and events unchanged.
+- overlaps the redesign + roof mapping bets from the same day, so a lift can't be split between them.
+- spend: 0 kr. build: typecheck + build green; addresses checked with `wrangler pages dev`.
+- deploy: REQUESTED via PR (merge = deploy).
+- calculator: own use 2.00 → 1.50 kr and sold power 0.70 → 0.50 kr per kWh (villa and BRF), chosen by Hannes on
+  Dec 27. A 10 kW payback goes from 10.7 to 14.5 years and shown savings drop about 26 %, so `roof_estimated`
+  values drop too, and lead rates before and after aren't directly comparable.
+- metric: GSC impressions + clicks on /villa, /brf, /brf/guide. review on: 2027-01-24.
+
 ### 2026-12-27 · solceller · brand (favicon, home screen icon, share image)
 - change: favicon redrawn from the new logo, added a home screen icon, and added the share image. The
   pages pointed at `/og-image.png`, which never existed, with a relative address that link previews ignore.
