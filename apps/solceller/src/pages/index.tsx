@@ -48,7 +48,7 @@ const steps = [
     show: "outline",
     alt: "Samma tak med ena takhalvan markerad",
     title: "Markera taket",
-    text: "Vi föreslår ett tak. Blev det fel trycker du på rätt hus, eller målar över taket.",
+    text: "Vi föreslår ett tak. Blev det fel trycker du på rätt hus, eller drar över taket för att markera det.",
   },
   {
     show: "panels",

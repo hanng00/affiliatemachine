@@ -1167,7 +1167,7 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - hypothesis: an estimate for the right house, at a believable size, and a rough brush instead of placing
   corners lifts estimate→lead. Brush idea from Hannes.
 - change: proposes the building at the address (else nearest house), tap another house to switch, brush over
-  or around the roof, "Ena sidan / Hela taket" switch. Villa counts half the roof by default, BRF the whole.
+  or around the roof, eraser, animated hint, "Ena sidan / Hela taket" switch. Villa counts half the roof by default, BRF the whole.
 - check: new logic on the same 6,000 houses: 100 % right when the address point is in the middle of the house,
   95 % at 5 m off, 82 % at 10 m, 57 % at 15 m. How far off real address points are is not measured.
 - note: `roof_estimated` values drop by about half for villas from this deploy; don't read that as a change

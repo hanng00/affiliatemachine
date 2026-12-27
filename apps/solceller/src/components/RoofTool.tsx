@@ -129,8 +129,8 @@ export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaCh
           <div className="max-w-md">
             <h2 className="text-[1.625rem] leading-tight">Markera taket</h2>
             <p className="mt-2 text-muted-foreground">
-              Tryck på ditt hus på kartan. Går det inte väljer du Måla taket och drar över det med fingret eller
-              musen. Det behöver inte bli exakt.
+              Tryck på ditt hus på kartan. Går det inte väljer du Markera taket och drar över det med
+              fingret eller musen. Det behöver inte bli exakt.
             </p>
           </div>
         )}

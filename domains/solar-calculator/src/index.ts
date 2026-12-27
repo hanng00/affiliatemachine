@@ -16,6 +16,7 @@ export {
   pickBuilding,
   roofFromBrush,
   splitRoof,
+  type BrushedRoof,
   type BrushStroke,
   type RoofPiece,
 } from "./roof-outline";

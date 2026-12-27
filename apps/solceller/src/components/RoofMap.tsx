@@ -8,6 +8,7 @@ import {
   roofFromBrush,
   splitRoof,
   type PointM,
+  type RoofPiece,
 } from "@affiliate/solar-calculator";
 import { fetchBuildings } from "@/lib/buildings";
 import type { Coordinates } from "@/lib/geocode";
@@ -32,8 +33,11 @@ interface Mark {
 interface Stroke {
   points: L.LatLng[];
   radius: number;
-  line: L.Polyline;
+  erase: boolean;
 }
+
+/** One step while marking, so it can be undone. "clear" removes the marking so far. */
+type Edit = Stroke | "clear";
 
 const SWEDEN_CENTER: L.LatLngTuple = [59.3293, 18.0686];
 const SEARCH_RADIUS_M = 50;
@@ -80,7 +84,10 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const roofLayerRef = useRef<L.LayerGroup | null>(null);
-  const strokesRef = useRef<Stroke[]>([]);
+  const paintRef = useRef<HTMLCanvasElement>(null);
+  const editsRef = useRef<Edit[]>([]);
+  /** Repaints the marking in progress. */
+  const repaintRef = useRef(() => {});
   const buildingsRef = useRef<L.LatLng[][]>([]);
   /** Only the latest lookup may change the map. */
   const lookupRef = useRef(0);
@@ -89,7 +96,11 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
   const [marks, setMarks] = useState<Mark[]>([]);
   const [oneSide, setOneSide] = useState(oneSideByDefault);
   const [brushing, setBrushing] = useState(false);
-  const [strokeCount, setStrokeCount] = useState(0);
+  const [erasing, setErasing] = useState(false);
+  const erasingRef = useRef(false);
+  const [editCount, setEditCount] = useState(0);
+  /** Where to demonstrate the gesture, until the visitor tries it. */
+  const [demoAt, setDemoAt] = useState<L.Point | null>(null);
   const [closeUp, setCloseUp] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -123,7 +134,7 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
       }
     }
     if (!roof) {
-      setNotice("Inget hus hittades här. Måla över taket i stället.");
+      setNotice("Inget hus hittades här. Markera taket själv.");
       return;
     }
     setNotice(null);
@@ -131,38 +142,58 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
     mapRef.current?.fitBounds(L.latLngBounds(roof), { maxZoom: 20, padding: [40, 40] });
   }
 
-  function clearStrokes() {
-    strokesRef.current.forEach((s) => s.line.remove());
-    strokesRef.current = [];
-    setStrokeCount(0);
-  }
+  const hasMarks = marks.length > 0;
 
   function startBrush() {
+    const map = mapRef.current!;
     lookupRef.current++;
     setNotice(null);
+    editsRef.current = [];
+    setEditCount(0);
+    selectTool(false);
     setBrushing(true);
-    const at = mapRef.current!.getCenter();
-    // Known outlines tidy up the paint. Without them the paint counts as it is.
+    const at = map.getCenter();
+    setDemoAt(map.latLngToContainerPoint(hasMarks ? L.latLngBounds(marks.flatMap((m) => m.outline)).getCenter() : at));
+    // Known outlines tidy up the marking. Without them it counts as drawn.
     if (!nearestBuilding(at, buildingsRef.current, SEARCH_RADIUS_M)) loadBuildings(at).catch(() => {});
   }
 
-  function undoStroke() {
-    strokesRef.current.pop()?.line.remove();
-    setStrokeCount(strokesRef.current.length);
+  function selectTool(erase: boolean) {
+    erasingRef.current = erase;
+    setErasing(erase);
+  }
+
+  function changeEdits(change: (edits: Edit[]) => void) {
+    change(editsRef.current);
+    setEditCount(editsRef.current.length);
+    repaintRef.current();
+  }
+
+  /** What the visitor sees while marking: the marking to start from and the strokes on it. */
+  function currentEdits(): { base: Mark[]; strokes: Stroke[] } {
+    const cleared = editsRef.current.lastIndexOf("clear");
+    return {
+      base: cleared < 0 ? marks : [],
+      strokes: editsRef.current.slice(cleared + 1) as Stroke[],
+    };
   }
 
   function finishBrush() {
-    const strokes = strokesRef.current;
-    if (strokes.length > 0) {
+    const { base, strokes } = currentEdits();
+    if (strokes.length === 0) {
+      setMarks(base);
+    } else {
       const { toMetres, toMap } = localPlane(strokes[0].points[0]);
-      const pieces = roofFromBrush(
-        strokes.map((s) => ({ points: s.points.map(toMetres), radius: s.radius })),
-        buildingsRef.current.map((b) => b.map(toMetres))
+      const { pieces, keptHole } = roofFromBrush(
+        strokes.map((s) => ({ ...s, points: s.points.map(toMetres) })),
+        buildingsRef.current.map((b) => b.map(toMetres)),
+        base.map((m): RoofPiece => ({ ...m, outline: m.outline.map(toMetres) }))
       );
-      if (pieces.length > 0) setMarks(pieces.map((p) => ({ outline: p.outline.map(toMap), oneSide: p.oneSide })));
-      else setNotice("Det blev för lite för ett tak. Måla över hela taket.");
+      setMarks(pieces.map((p) => ({ ...p, outline: p.outline.map(toMap) })));
+      if (keptHole) setNotice("Skorstenar och takfönster är redan borträknade.");
+      else if (pieces.length === 0) setNotice("Inget tak är markerat.");
     }
-    clearStrokes();
+    setDemoAt(null);
     setBrushing(false);
   }
 
@@ -181,8 +212,6 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
       { maxZoom: 21, attribution: "Imagery &copy; Google" }
     ).addTo(map);
     roofLayerRef.current = L.layerGroup().addTo(map);
-    // Strokes are solid inside a see-through pane, so overlaps don't get darker.
-    map.createPane("brush").style.cssText += "z-index:450;opacity:0.6;pointer-events:none";
     map.on("zoomend", () => setCloseUp(map.getZoom() >= HOUSE_ZOOM));
 
     setTimeout(() => mapRef.current === map && map.invalidateSize(), 0);
@@ -229,11 +258,12 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
     return () => void map.off("click", onTap);
   }, [brushing, closeUp]);
 
-  // Brush: one finger paints, two fingers still move and zoom the map.
+  // Brush: one finger marks or erases, two fingers still move and zoom the map.
   useEffect(() => {
     if (!brushing) return;
     const map = mapRef.current!;
     const box = map.getContainer();
+    const canvas = paintRef.current!;
     const fingers = new Set<number>();
     let current: Stroke | null = null;
 
@@ -241,35 +271,63 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
       const c = map.latLngToContainerPoint(map.getCenter());
       return map.distance(map.containerPointToLatLng(c), map.containerPointToLatLng(c.add([100, 0]))) / 100;
     };
-    const widths = () =>
-      strokesRef.current.forEach((s) => s.line.setStyle({ weight: (2 * s.radius) / metresPerPx() }));
+
+    repaintRef.current = () => {
+      const { x: width, y: height } = map.getSize();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext("2d")!;
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = ctx.strokeStyle = "#fff";
+      ctx.lineCap = ctx.lineJoin = "round";
+      const trace = (points: L.LatLng[]) => {
+        ctx.beginPath();
+        points.map((p) => map.latLngToContainerPoint(p)).forEach((p) => ctx.lineTo(p.x, p.y));
+      };
+      const { base, strokes } = currentEdits();
+      for (const m of base) {
+        trace(m.outline);
+        ctx.fill();
+      }
+      const scale = metresPerPx();
+      for (const s of strokes) {
+        ctx.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+        ctx.lineWidth = (2 * s.radius) / scale;
+        // A single tap still leaves a dot.
+        trace(s.points.length > 1 ? s.points : [s.points[0], s.points[0]]);
+        ctx.stroke();
+      }
+    };
 
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || (e.target as Element).closest(".leaflet-control")) return;
+      setDemoAt(null);
       fingers.add(e.pointerId);
       if (fingers.size > 1) {
-        // The first finger was the start of a pinch, not paint.
-        if (current) undoStroke();
+        // The first finger was the start of a pinch, not a stroke.
+        if (current) changeEdits((edits) => edits.pop());
         current = null;
         return;
       }
-      const at = map.mouseEventToLatLng(e);
-      const line = L.polyline([at, at], {
-        pane: "brush", color: "#fff", opacity: 1, weight: 2 * BRUSH_RADIUS_PX, interactive: false, smoothFactor: 0,
-      }).addTo(map);
-      current = { points: [at], radius: BRUSH_RADIUS_PX * metresPerPx(), line };
-      strokesRef.current.push(current);
-      setStrokeCount(strokesRef.current.length);
+      const stroke: Stroke = {
+        points: [map.mouseEventToLatLng(e)],
+        radius: BRUSH_RADIUS_PX * metresPerPx(),
+        erase: erasingRef.current,
+      };
+      current = stroke;
+      changeEdits((edits) => edits.push(stroke));
     };
     const move = (e: PointerEvent) => {
       if (!current || !fingers.has(e.pointerId)) return;
       current.points.push(map.mouseEventToLatLng(e));
-      current.line.setLatLngs(current.points);
+      repaintRef.current();
     };
     const up = (e: PointerEvent) => {
       fingers.delete(e.pointerId);
       current = null;
     };
+    const repaint = () => repaintRef.current();
 
     map.dragging.disable();
     map.doubleClickZoom.disable();
@@ -277,36 +335,63 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
     box.style.cursor = "crosshair";
     // Leaflet only blocks page scrolling while its own dragging is on.
     box.style.touchAction = "none";
-    map.on("zoomend", widths);
+    map.on("move zoom zoomend resize", repaint);
     box.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
+    repaint();
     return () => {
       map.dragging.enable();
       map.doubleClickZoom.enable();
       map.boxZoom.enable();
       box.style.cursor = "";
       box.style.touchAction = "";
-      map.off("zoomend", widths);
+      map.off("move zoom zoomend resize", repaint);
       box.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
+      repaintRef.current = () => {};
     };
   }, [brushing]);
 
-  const hasMarks = marks.length > 0;
   const mapButton =
     "flex min-h-12 items-center rounded bg-white px-4 text-base font-semibold text-foreground hover:bg-muted";
   const label = brushing
-    ? strokeCount === 0 && "Måla över taket, eller ringa in det"
+    ? editCount === 0 && (erasing ? "Dra över det som ska bort" : "Dra över taket")
     : notice ?? (closeUp ? !hasMarks && "Tryck på ditt hus" : "Zooma in på ditt hus");
 
   return (
     <div className="isolate flex flex-col">
       <div className="relative">
         <div ref={containerRef} className="h-[22rem] w-full lg:h-[38rem]" />
+
+        {brushing && (
+          <canvas ref={paintRef} className="pointer-events-none absolute inset-0 z-1000 h-full w-full opacity-60" />
+        )}
+        {demoAt && <GestureDemo at={demoAt} />}
+
+        {brushing && (hasMarks || editCount > 0) && (
+          <div className="absolute right-4 top-3 z-1000 flex rounded bg-white p-1">
+            {[
+              { erase: false, text: "Markera" },
+              { erase: true, text: "Sudda" },
+            ].map((t) => (
+              <button
+                key={t.text}
+                type="button"
+                aria-pressed={erasing === t.erase}
+                onClick={() => selectTool(t.erase)}
+                className={`min-h-11 rounded-sm px-4 text-base font-semibold ${
+                  erasing === t.erase ? "bg-foreground text-white" : "text-foreground hover:bg-muted"
+                }`}
+              >
+                {t.text}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="pointer-events-none absolute inset-x-4 bottom-8 z-1000 flex flex-wrap items-end justify-end gap-2 [&>button]:pointer-events-auto">
           {label && (
@@ -316,25 +401,25 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
           )}
           {brushing ? (
             <>
-              {strokeCount > 0 && (
-                <button type="button" onClick={undoStroke} className={mapButton}>
+              {editCount > 0 ? (
+                <button type="button" onClick={() => changeEdits((edits) => edits.pop())} className={mapButton}>
                   Ångra
                 </button>
-              )}
-              {strokeCount > 0 ? (
-                <button type="button" onClick={finishBrush} className="btn min-h-12 px-5 text-base">
-                  Klar
-                </button>
               ) : (
-                <button type="button" onClick={finishBrush} className={mapButton}>
-                  Avbryt
-                </button>
+                hasMarks && (
+                  <button type="button" onClick={() => changeEdits((edits) => edits.push("clear"))} className={mapButton}>
+                    Rensa
+                  </button>
+                )
               )}
+              <button type="button" onClick={finishBrush} className="btn min-h-12 px-5 text-base">
+                Klar
+              </button>
             </>
           ) : (
             closeUp && (
               <button type="button" onClick={startBrush} className={mapButton}>
-                {hasMarks ? "Måla om taket" : "Måla taket"}
+                {hasMarks ? "Ändra markering" : "Markera taket"}
               </button>
             )
           )}
@@ -370,5 +455,31 @@ export default function RoofMap({ target, onAreaChange, panelCount, oneSideByDef
         </div>
       )}
     </div>
+  );
+}
+
+/** A finger that sweeps over the roof and leaves a marking, to show what to do. */
+function GestureDemo({ at }: { at: L.Point }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="160"
+      height="140"
+      viewBox="0 0 160 140"
+      className="gesture-demo pointer-events-none absolute z-1000 -translate-x-1/2 -translate-y-1/2"
+      style={{ left: at.x, top: at.y }}
+    >
+      <path className="gesture-trail" pathLength="1" d="M30 40H115L30 72H115" />
+      <g className="gesture-hand">
+        <path
+          transform="translate(-9 -2)"
+          fill="#fff"
+          stroke="#14202B"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          d="M6 4a3.5 3.5 0 0 1 7 0v13l2-1a3 3 0 0 1 4 1 3 3 0 0 1 5 1 3 3 0 0 1 4 3v8c0 7-4 11-11 11-5 0-8-2-10-6L1 24c-1-3 2-5 5-3Z"
+        />
+      </g>
+    </svg>
   );
 }

@@ -1,7 +1,7 @@
 # App: solceller
 
 > Interactive solar calculator (solkalkylatorn.se): the user types their address,
-> the satellite map zooms to their house and **proposes their roof** (tap another house or brush over it to
+> the satellite map zooms to their house and **proposes their roof** (tap another house or drag over it to
 > correct it), and we instantly
 > estimate panels, production, savings, payback and grönt avdrag — then hand off to a
 > solceller quote-request lead-gen partner. Static — no Worker.
@@ -62,7 +62,10 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
 **(2026-12-27): Proposed roof + brush instead of corner drawing; one roof side by default**
 The outline lookup took the first building Overpass listed within 30 m, which is not the nearest. It
 now takes the building the address lies in, else the nearest house. Visitors correct it by tapping a
-house or brushing roughly over (or around) the roof; paint snaps to a known building when there is one.
+house or dragging roughly over (or around) the roof; that snaps to a known building when there is one.
+An existing marking can be extended or erased ("Sudda"), and corrections never snap back. The eraser only
+shows once there is something to erase, and the gesture is demonstrated until the first touch. The copy
+says "markera", never "måla", which reads like a painting service.
 The villa estimate counts the more southern half of the roof, split along its long side, because the
 whole footprint gave a median house 17.6 kWp. BRF still starts with the whole roof, since those are
 often flat. Both can be switched on the map.

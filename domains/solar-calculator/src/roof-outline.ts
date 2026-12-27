@@ -4,6 +4,14 @@ import { inside, type PointM } from "./panel-layout";
 export interface BrushStroke {
   points: readonly PointM[];
   radius: number;
+  /** Removes from the marking instead of adding to it. */
+  erase?: boolean;
+}
+
+export interface BrushedRoof {
+  pieces: RoofPiece[];
+  /** A hole was erased inside the roof. It is kept, since chimneys and windows are already deducted. */
+  keptHole: boolean;
 }
 
 /** A marked piece of roof. `oneSide` means only one side of the ridge is marked. */
@@ -132,13 +140,15 @@ function simplify(line: PointM[], tolerance: number): PointM[] {
  * Turn rough brush strokes into roof pieces. Brushing over a roof and circling it
  * both work. Where the paint covers a known building it becomes that building's
  * exact outline, or the one side that was brushed; elsewhere it keeps its own shape.
+ * Strokes on top of an existing marking (`base`) change it and are kept as drawn.
  */
 export function roofFromBrush(
   strokes: readonly BrushStroke[],
-  buildings: readonly (readonly PointM[])[]
-): RoofPiece[] {
-  const all = strokes.flatMap((s) => s.points);
-  if (all.length === 0) return [];
+  buildings: readonly (readonly PointM[])[],
+  base: readonly RoofPiece[] = []
+): BrushedRoof {
+  if (strokes.length === 0) return { pieces: [...base], keptHole: false };
+  const all = [...strokes.flatMap((s) => s.points), ...base.flatMap((p) => p.outline)];
   const reach = Math.max(...strokes.map((s) => s.radius));
   const x0 = Math.min(...all.map((p) => p[0])) - reach;
   const y0 = Math.min(...all.map((p) => p[1])) - reach;
@@ -186,7 +196,16 @@ export function roofFromBrush(
   };
 
   const paint = new Uint8Array(cols * rows);
-  for (const { points, radius } of strokes) {
+  const erased = new Uint8Array(cols * rows);
+  /** Which base piece a cell belongs to, counted from 1. */
+  const owner = new Uint8Array(cols * rows);
+  base.forEach((piece, k) => {
+    for (let i = 0; i < owner.length; i++) if (inside(centre(i), piece.outline)) owner[i] = k + 1;
+  });
+  owner.forEach((o, i) => (paint[i] = o ? 1 : 0));
+  const baseCells = base.map((_, k) => owner.reduce((n, o) => n + (o === k + 1 ? 1 : 0), 0));
+
+  for (const { points, radius, erase } of strokes) {
     const mask = new Uint8Array(cols * rows);
     let length = 0;
     const segments = points.map((p, i) => [p, points[Math.min(i + 1, points.length - 1)]] as const);
@@ -212,10 +231,14 @@ export function roofFromBrush(
     // Circled: the roof ends where the finger went, not at the outer edge of the paint.
     const circled = holes > total * LOOP_HOLE_SHARE;
     mask.forEach((on, i) => {
-      if (on && (!circled || inside(centre(i), points))) paint[i] = 1;
+      if (!on || (circled && !inside(centre(i), points))) return;
+      if (erase && paint[i]) erased[i] = 1;
+      if (!erase) erased[i] = 0;
+      paint[i] = erase ? 0 : 1;
     });
   }
   fillHoles(paint);
+  const keptHole = erased.some((on, i) => on === 1 && paint[i] === 1);
 
   const roofs = buildings.map((outline) => ({ outline: [...outline], sides: splitRoof(outline) }));
   const pieces: RoofPiece[] = [];
@@ -226,11 +249,28 @@ export function roofFromBrush(
     const painted = cells.length * cell * cell;
     if (painted < MIN_PIECE_SQM) continue;
 
+    const owners = [...new Set(cells.map((n) => owner[n]))];
+    const cutInto = cells.some((n) => neighbours(n).some((m) => erased[m] && !paint[m]));
+    const under = owners.filter((o) => o > 0).map((o) => base[o - 1]);
+    const added = owners.includes(0);
+    if (!added && cells.length === owners.reduce((n, o) => n + baseCells[o - 1], 0)) {
+      pieces.push(...under);
+      continue;
+    }
+
     const spots = cells.map(centre);
+    const coveredSides = (sides: PointM[][]) =>
+      sides.filter((s) => spots.filter((p) => inside(p, s)).length * cell * cell >= outlineArea(s) * SNAP_COVERAGE);
+    // A corrected marking must stay as corrected, so it never snaps back.
+    if (under.length > 0 || cutInto) {
+      const sameSide = under.length > 0 && !added && under.every((p) => p.oneSide);
+      const oneSide = sameSide || roofs.some(({ sides }) => coveredSides(sides).length === 1);
+      pieces.push({ outline: trace(cells), oneSide });
+      continue;
+    }
+
     const snapped = roofs.flatMap(({ outline, sides }): RoofPiece[] => {
-      const covered = sides.filter(
-        (s) => spots.filter((p) => inside(p, s)).length * cell * cell >= outlineArea(s) * SNAP_COVERAGE
-      );
+      const covered = coveredSides(sides);
       if (covered.length === 2) return [{ outline, oneSide: false }];
       return covered.map((s) => ({ outline: s, oneSide: true }));
     });
@@ -241,7 +281,7 @@ export function roofFromBrush(
       pieces.push({ outline: trace(cells), oneSide: false });
     }
   }
-  return pieces;
+  return { pieces, keptHole };
 
   /** Outline of a hole-free group of cells. */
   function trace(cells: number[]): PointM[] {

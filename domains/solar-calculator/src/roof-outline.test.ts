@@ -52,49 +52,89 @@ describe("splitRoof", () => {
 });
 
 describe("roofFromBrush", () => {
+  const brush = (...args: Parameters<typeof roofFromBrush>) => roofFromBrush(...args).pieces;
   const stroke = (points: PointM[], radius = 1.2) => ({ points, radius });
 
   test("rough paint over a house becomes the house", () => {
-    const pieces = roofFromBrush([stroke(scribble(0.5, 0, 15, 7))], [rect(20, 0, 15, 8), house]);
+    const pieces = brush([stroke(scribble(0.5, 0, 15, 7))], [rect(20, 0, 15, 8), house]);
     expect(pieces).toEqual([{ outline: house, oneSide: false }]);
   });
   test("a circle around a house becomes the house", () => {
     const loop: PointM[] = [[-1, -1], [16, -1], [16, 9], [-1, 9], [-1, 1]];
-    expect(roofFromBrush([stroke(loop)], [house])).toEqual([{ outline: house, oneSide: false }]);
+    expect(brush([stroke(loop)], [house])).toEqual([{ outline: house, oneSide: false }]);
   });
   test("a loose circle still becomes the house", () => {
     const loop: PointM[] = [[-3, -3], [18, -3], [18, 11], [-3, 11], [-3, -1]];
-    expect(roofFromBrush([stroke(loop)], [house])).toEqual([{ outline: house, oneSide: false }]);
+    expect(brush([stroke(loop)], [house])).toEqual([{ outline: house, oneSide: false }]);
   });
   test("paint on one side marks that side only", () => {
-    const [piece, ...rest] = roofFromBrush([stroke([[1, 2], [14, 2]], 1.5)], [house]);
+    const [piece, ...rest] = brush([stroke([[1, 2], [14, 2]], 1.5)], [house]);
     expect(rest).toEqual([]);
     expect(piece.oneSide).toBe(true);
     expect(outlineArea(piece.outline)).toBeCloseTo(60, 1);
   });
   test("without a known building, a circled roof keeps the size that was circled", () => {
     const loop: PointM[] = [[0, 0], [15, 0], [15, 8], [0, 8], [0, 1]];
-    const [piece] = roofFromBrush([stroke(loop)], []);
+    const [piece] = brush([stroke(loop)], []);
     expect(outlineArea(piece.outline)).toBeGreaterThan(110);
     expect(outlineArea(piece.outline)).toBeLessThan(130);
   });
   test("without a known building, paint keeps its own shape", () => {
-    const [piece] = roofFromBrush([stroke(scribble(1.2, 1.2, 12.6, 6))], []);
+    const [piece] = brush([stroke(scribble(1.2, 1.2, 12.6, 6))], []);
     expect(outlineArea(piece.outline)).toBeGreaterThan(110);
     expect(outlineArea(piece.outline)).toBeLessThan(130);
   });
   test("part of a long terrace is not blown up to the whole terrace", () => {
-    const [piece] = roofFromBrush([stroke(scribble(21, 1, 6, 6))], [rect(0, 0, 60, 8)]);
+    const [piece] = brush([stroke(scribble(21, 1, 6, 6))], [rect(0, 0, 60, 8)]);
     expect(outlineArea(piece.outline)).toBeLessThan(80);
   });
   test("two separate roofs give two pieces, a stray dab gives none", () => {
-    const pieces = roofFromBrush(
+    const pieces = brush(
       [stroke(scribble(0, 1, 15, 6)), stroke(scribble(30, 1, 6, 6)), stroke([[60, 60]], 0.8)],
       [house]
     );
     expect(pieces).toHaveLength(2);
   });
   test("no strokes, no roof", () => {
-    expect(roofFromBrush([], [house])).toEqual([]);
+    expect(brush([], [house])).toEqual([]);
+  });
+
+  describe("correcting an existing marking", () => {
+    const base = [{ outline: house, oneSide: false }];
+    const erase = (points: PointM[], radius = 1.2) => ({ points, radius, erase: true });
+
+    test("erasing an end makes the roof smaller and it stays that way", () => {
+      const [piece] = brush([erase(scribble(10, 0, 6, 8))], [house], base);
+      expect(outlineArea(piece.outline)).toBeGreaterThan(60);
+      expect(outlineArea(piece.outline)).toBeLessThan(80);
+      expect(piece.oneSide).toBe(false);
+    });
+    test("erasing one side leaves the other side, not to be halved again", () => {
+      const [piece, ...rest] = brush([erase([[0, 6.2], [15, 6.2]], 2.2)], [house], base);
+      expect(rest).toEqual([]);
+      expect(piece.oneSide).toBe(true);
+      expect(outlineArea(piece.outline)).toBeGreaterThan(50);
+      expect(outlineArea(piece.outline)).toBeLessThan(66);
+    });
+    test("a chimney erased in the middle is kept, and said so", () => {
+      const result = roofFromBrush([erase([[7, 4]])], [house], base);
+      expect(result.keptHole).toBe(true);
+      expect(result.pieces).toEqual(base);
+    });
+    test("adding next to the marking makes it bigger, the untouched rest is exact", () => {
+      const far = { outline: rect(40, 0, 10, 8), oneSide: true };
+      const pieces = brush([stroke(scribble(15, 1, 5, 6))], [house], [...base, far]);
+      expect(pieces).toHaveLength(2);
+      expect(pieces.some((p) => outlineArea(p.outline) > 150)).toBe(true);
+      expect(pieces).toContainEqual(far);
+    });
+    test("erasing everything leaves nothing, a miss changes nothing", () => {
+      expect(brush([erase(scribble(-1, -1, 17, 10))], [house], base)).toEqual([]);
+      expect(brush([erase([[30, 30]])], [house], base)).toEqual(base);
+    });
+    test("painting back what was erased restores the house", () => {
+      const pieces = brush([erase([[15, 4]]), stroke([[13, 4], [14, 4]], 1.5)], [house], base);
+      expect(pieces.reduce((n, p) => n + outlineArea(p.outline), 0)).toBeGreaterThan(115);
+    });
   });
 });
