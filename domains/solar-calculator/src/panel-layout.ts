@@ -6,7 +6,7 @@ const PANEL_SHORT_M = 1.13;
 const GAP_M = 0.04;
 const EDGE_MARGIN_M = 0.3;
 
-function inside([x, y]: PointM, poly: readonly PointM[]): boolean {
+export function inside([x, y]: PointM, poly: readonly PointM[]): boolean {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i];
