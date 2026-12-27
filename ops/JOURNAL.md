@@ -1176,3 +1176,9 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - build: typecheck + build green, domain tests green.
 - deploy: REQUESTED via PR (merge = deploy).
 - metric: `generate_lead` users ÷ `roof_estimated` users. review on: 7 days after deploy.
+
+### 2026-12-27 · solceller · brand (favicon, home screen icon, share image)
+- change: favicon redrawn from the new logo, added a home screen icon, and added the share image. The
+  pages pointed at `/og-image.png`, which never existed, with a relative address that link previews ignore.
+- note: the other sites also use a relative `/og-image.png`; not touched here.
+- build: typecheck + build green. spend: 0 kr. deploy: REQUESTED via PR (merge = deploy).

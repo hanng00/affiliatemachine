@@ -25,7 +25,8 @@ export const siteConfig = {
   description:
     "Solcellskalkylator med karta: rita solceller på ditt tak och få en uppskattning av antal paneler, årsproduktion, besparing och återbetalningstid – inklusive grönt avdrag. Gratis, utan inloggning.",
 
-  ogImage: "/og-image.png",
+  // Absolute, since link previews ignore relative addresses.
+  ogImage: `https://${registry.domain}/og-image.jpg`,
 
   navigation: [
     { label: "Villa", href: "/villa" },
