@@ -30,9 +30,16 @@ export const siteConfig = {
   navigation: [
     { label: "Villa", href: "/villa" },
     { label: "BRF", href: "/brf/guide" },
+    { label: "Så räknar vi", href: "/#sa-raknar-vi" },
     { label: "Grönt avdrag", href: "/#gront-avdrag" },
     { label: "Vanliga frågor", href: "/#faq" },
   ],
+
+  /**
+   * Who answers a lead. While null the site says "vi" and promises no reply time.
+   * `photo` is a path under public/.
+   */
+  contact: null as { name: string; replyWithin: string; photo?: string } | null,
 
   footerLinks: [] as { label: string; href: string }[],
 };

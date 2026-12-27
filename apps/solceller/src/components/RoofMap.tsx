@@ -1,49 +1,47 @@
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import area from "@turf/area";
 import { polygon as turfPolygon } from "@turf/helpers";
-import { geocodeText } from "@/lib/geocode";
+import { layoutPanels, type PointM } from "@affiliate/solar-calculator";
+import type { Coordinates } from "@/lib/geocode";
 import "leaflet/dist/leaflet.css";
 
-export interface RoofMapHandle {
-  search: (query: string) => Promise<boolean>;
-  flyTo: (lat: number, lon: number) => void;
-}
-
 interface RoofMapProps {
+  /** House to zoom to and outline. Null shows the whole country, to find it by hand. */
+  target: Coordinates | null;
   onAreaChange: (sqm: number) => void;
+  /** Panels to sketch on a roof of the given area. */
+  panelCount: (sqm: number) => number;
 }
 
 const SWEDEN_CENTER: L.LatLngTuple = [59.3293, 18.0686];
-const POLY_STYLE: L.PathOptions = { color: "#F59E0B", weight: 3, fillOpacity: 0.2 };
-const POLY_STYLE_SELECTED: L.PathOptions = { color: "#F59E0B", weight: 4, fillOpacity: 0.35 };
+const POLY_STYLE: L.PathOptions = { color: "#fff", weight: 2, fillOpacity: 0.1 };
+const POLY_STYLE_SELECTED: L.PathOptions = { color: "#fff", weight: 3, fillOpacity: 0.15 };
+const PANEL_STYLE: L.PathOptions = {
+  color: "#6F86A6",
+  weight: 0.5,
+  fillColor: "#1B2A41",
+  fillOpacity: 0.95,
+  interactive: false,
+};
 
 /** Draggable corner handle for editing a finished polygon. */
 const VERTEX_ICON = L.divIcon({
   className: "",
-  html: '<span style="display:block;width:14px;height:14px;border-radius:9999px;background:#fff;border:3px solid #F59E0B;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:move"></span>',
-  iconSize: [14, 14],
-  iconAnchor: [7, 7],
+  html: '<span style="display:block;width:14px;height:14px;margin:7px;box-sizing:border-box;border-radius:9999px;background:#fff;border:2px solid #14202B;cursor:move"></span>',
+  // Larger than the dot, so a finger can grab it.
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
 });
 
 /** One finished roof area: its polygon, the draggable corner markers, and points. */
 interface RoofPolygon {
   id: number;
   polygon: L.Polygon;
+  panels: L.LayerGroup;
   vertexMarkers: L.Marker[];
   points: L.LatLng[];
   auto: boolean;
-}
-
-async function geocode(query: string): Promise<L.LatLngTuple | null> {
-  const coords = await geocodeText(query);
-  return coords ? [coords.lat, coords.lon] : null;
 }
 
 /** Query OSM Overpass for building footprint at a given point. */
@@ -90,6 +88,21 @@ function computePolyArea(latlngs: L.LatLng[]): number {
   return Math.round(area(turfPolygon([ring])));
 }
 
+const M_PER_DEG_LAT = 111_320;
+
+/** Example panel placement for a roof outline, as map coordinates. */
+function panelOutlines(roof: L.LatLng[], count: number): L.LatLngTuple[][] {
+  const origin = roof[0];
+  const mPerDegLng = M_PER_DEG_LAT * Math.cos((origin.lat * Math.PI) / 180);
+  const metres = roof.map((p): PointM => [
+    (p.lng - origin.lng) * mPerDegLng,
+    (p.lat - origin.lat) * M_PER_DEG_LAT,
+  ]);
+  return layoutPanels(metres, count).map((panel) =>
+    panel.map(([x, y]): L.LatLngTuple => [origin.lat + y / M_PER_DEG_LAT, origin.lng + x / mPerDegLng])
+  );
+}
+
 /** Lightweight, render-friendly view of a roof area for the UI list. */
 interface RoofAreaInfo {
   id: number;
@@ -97,10 +110,7 @@ interface RoofAreaInfo {
   auto: boolean;
 }
 
-const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
-  { onAreaChange },
-  ref
-) {
+export default function RoofMap({ target, onAreaChange, panelCount }: RoofMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
 
@@ -113,8 +123,11 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
   const pointsRef = useRef<L.LatLng[]>([]);
   const tempLineRef = useRef<L.Polyline | null>(null);
   const drawMarkersRef = useRef<L.CircleMarker[]>([]);
+  /** Removes the drawing listeners of the drawing in progress. */
+  const stopDrawRef = useRef<(() => void) | null>(null);
 
   const [mode, setMode] = useState<"idle" | "drawing" | "done">("idle");
+  const [cornerCount, setCornerCount] = useState(0);
   const [areas, setAreas] = useState<RoofAreaInfo[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -127,6 +140,13 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     }));
     setAreas(list);
     onAreaChange(list.reduce((sum, a) => sum + a.sqm, 0));
+  }
+
+  function drawPanels(roof: RoofPolygon) {
+    roof.panels.clearLayers();
+    for (const outline of panelOutlines(roof.points, panelCount(computePolyArea(roof.points)))) {
+      L.polygon(outline, PANEL_STYLE).addTo(roof.panels);
+    }
   }
 
   function setSelected(id: number | null) {
@@ -153,6 +173,7 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
       marker.on("drag", () => {
         roof.points[i] = marker.getLatLng();
         roof.polygon.setLatLngs(roof.points);
+        drawPanels(roof);
         syncState();
       });
       return marker;
@@ -165,6 +186,7 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     const roof = roofsRef.current.find((r) => r.id === id);
     if (!roof) return;
     map.removeLayer(roof.polygon);
+    map.removeLayer(roof.panels);
     roof.vertexMarkers.forEach((m) => map.removeLayer(m));
     roofsRef.current = roofsRef.current.filter((r) => r.id !== id);
 
@@ -181,6 +203,7 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     if (!map) return;
     for (const r of roofsRef.current) {
       map.removeLayer(r.polygon);
+      map.removeLayer(r.panels);
       r.vertexMarkers.forEach((m) => map.removeLayer(m));
     }
     roofsRef.current = [];
@@ -191,10 +214,13 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     syncState();
   }
 
-  /** Remove only the in-progress drawing visuals. */
+  /** Drop the in-progress drawing: its listeners, points and visuals. */
   function clearDrawing() {
     const map = mapRef.current;
     if (!map) return;
+    stopDrawRef.current?.();
+    stopDrawRef.current = null;
+    setCornerCount(0);
     if (tempLineRef.current) { map.removeLayer(tempLineRef.current); tempLineRef.current = null; }
     drawMarkersRef.current.forEach((m) => map.removeLayer(m));
     drawMarkersRef.current = [];
@@ -206,8 +232,9 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     const map = mapRef.current!;
     const polygon = L.polygon(points, POLY_STYLE).addTo(map);
     const id = ++idCounter.current;
-    const roof: RoofPolygon = { id, polygon, vertexMarkers: [], points: [...points], auto };
+    const roof: RoofPolygon = { id, polygon, vertexMarkers: [], points: [...points], auto, panels: L.layerGroup().addTo(map) };
     polygon.on("click", () => setSelected(id));
+    drawPanels(roof);
     attachVertexHandles(roof);
     roofsRef.current.push(roof);
     setSelected(id);
@@ -221,11 +248,6 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     if (!map || points.length < 3) return;
     const snapshot = [...points];
     clearDrawing();
-    map.off("click", handleDrawClick);
-    map.off("dblclick", handleDrawDblClick);
-    map.off("mousemove", handleDrawMove);
-    map.getContainer().style.cursor = "";
-    map.doubleClickZoom.enable();
     commitRoof(snapshot, false);
   }
 
@@ -244,17 +266,18 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     }
 
     points.push(e.latlng);
+    setCornerCount(points.length);
 
     // Visual: dot at each vertex
     const marker = L.circleMarker(e.latlng, {
-      radius: 5, color: "#F59E0B", fillColor: "#fff", fillOpacity: 1, weight: 2,
+      radius: 5, color: "#14202B", fillColor: "#fff", fillOpacity: 1, weight: 2,
     }).addTo(map);
     drawMarkersRef.current.push(marker);
 
     // Update temp line
     if (tempLineRef.current) map.removeLayer(tempLineRef.current);
     if (points.length > 1) {
-      tempLineRef.current = L.polyline(points, { color: "#F59E0B", weight: 2, dashArray: "5,5" }).addTo(map);
+      tempLineRef.current = L.polyline(points, { color: "#fff", weight: 2, dashArray: "5,5" }).addTo(map);
     }
   }
 
@@ -271,7 +294,7 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     // Show preview line from last point to cursor
     if (tempLineRef.current) map.removeLayer(tempLineRef.current);
     tempLineRef.current = L.polyline([...points, e.latlng], {
-      color: "#F59E0B", weight: 2, dashArray: "5,5",
+      color: "#fff", weight: 2, dashArray: "5,5",
     }).addTo(map);
   }
 
@@ -285,32 +308,25 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     map.on("click", handleDrawClick);
     map.on("dblclick", handleDrawDblClick);
     map.on("mousemove", handleDrawMove);
+    stopDrawRef.current = () => {
+      map.off("click", handleDrawClick);
+      map.off("dblclick", handleDrawDblClick);
+      map.off("mousemove", handleDrawMove);
+      map.getContainer().style.cursor = "";
+      map.doubleClickZoom.enable();
+    };
   }
 
   /** Auto-draw building from OSM data as a new editable roof area. */
   async function autoDrawBuilding(lat: number, lon: number) {
+    const map = mapRef.current;
     const coords = await fetchBuildingPolygon(lat, lon);
-    if (!coords || !mapRef.current) return;
+    // Unmounted, or the visitor already drew the roof by hand while we waited.
+    if (!coords || !map || mapRef.current !== map || roofsRef.current.length > 0) return;
+    clearDrawing();
     const latlngs = coords.map(([la, lo]) => L.latLng(la, lo));
     commitRoof(latlngs, true);
   }
-
-  useImperativeHandle(ref, () => ({
-    async search(query: string) {
-      if (!query.trim() || !mapRef.current) return false;
-      const coords = await geocode(query.trim());
-      if (!coords) return false;
-      mapRef.current.setView(coords, 19);
-      clearAllRoofs();
-      autoDrawBuilding(coords[0], coords[1]);
-      return true;
-    },
-    flyTo(lat: number, lon: number) {
-      mapRef.current?.flyTo([lat, lon], 19, { duration: 1.5 });
-      clearAllRoofs();
-      autoDrawBuilding(lat, lon);
-    },
-  }));
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -335,126 +351,84 @@ const RoofMap = forwardRef<RoofMapHandle, RoofMapProps>(function RoofMap(
     };
   }, []);
 
+  // Declared after the effect that creates the map, so the map exists here.
+  useEffect(() => {
+    if (!target) return;
+    clearAllRoofs();
+    mapRef.current?.setView([target.lat, target.lon], 20);
+    autoDrawBuilding(target.lat, target.lon);
+  }, [target]);
+
   const hasRoofs = areas.length > 0;
   const totalSqm = areas.reduce((sum, a) => sum + a.sqm, 0);
   const anyAuto = areas.some((a) => a.auto);
 
+  const mapButton =
+    "flex min-h-12 items-center rounded bg-white px-4 text-base font-semibold text-foreground hover:bg-muted";
+
   return (
-    <div className="isolate overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="isolate flex flex-col">
       <div className="relative">
-        <div ref={containerRef} className="h-[340px] w-full lg:h-[460px]" />
+        <div ref={containerRef} className="h-[22rem] w-full lg:h-[38rem]" />
 
-        {mode === "idle" && (
-          <button
-            type="button"
-            onClick={startDraw}
-            className="absolute bottom-6 left-1/2 z-1000 flex min-h-[44px] -translate-x-1/2 items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg ring-2 ring-white/70 transition-all hover:scale-105 hover:opacity-90"
-          >
-            ✏️ Rita tak manuellt
-          </button>
-        )}
-
-        {mode === "drawing" && (
-          <div className="absolute bottom-6 left-1/2 z-1000 flex -translate-x-1/2 items-center gap-2">
-            <div className="rounded-xl bg-foreground/80 px-4 py-2 text-sm font-medium text-white shadow-lg backdrop-blur">
-              Klicka hörn för hörn · dubbelklicka för att stänga
-            </div>
-            {pointsRef.current.length >= 3 && (
-              <button
-                type="button"
-                onClick={finishPolygon}
-                className="flex min-h-[44px] items-center rounded-xl bg-grass px-4 py-2 text-sm font-semibold text-white shadow-lg transition-all hover:opacity-90"
-              >
-                Klar ✓
-              </button>
-            )}
-          </div>
-        )}
-
-        {mode === "done" && (
-          <button
-            type="button"
-            onClick={startDraw}
-            className="absolute bottom-6 left-1/2 z-1000 flex min-h-[44px] -translate-x-1/2 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg ring-2 ring-white/70 transition-all hover:scale-105 hover:opacity-90"
-          >
-            + Lägg till takyta
-          </button>
-        )}
-      </div>
-
-      {/* Caption + roof-area list. Sits below the map so it never collides with
-          the Leaflet zoom controls (top-left) or the overlay buttons. */}
-      <div className="border-t border-border px-3 py-2.5 text-xs">
-        {hasRoofs ? (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-foreground">
-                {areas.length === 1 ? "1 takyta" : `${areas.length} takytor`} · {totalSqm} m² totalt
-              </span>
-              <button
-                type="button"
-                onClick={clearAllRoofs}
-                className="rounded-lg px-2 py-1 font-medium text-destructive transition-colors hover:bg-destructive/10"
-              >
-                Rensa alla
-              </button>
-            </div>
-
-            <ul className="mt-2 space-y-1">
-              {areas.map((a, i) => (
-                <li key={a.id}>
-                  <div
-                    className={`flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors ${
-                      a.id === selectedId ? "bg-primary/10" : "hover:bg-muted"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelected(a.id)}
-                      className="flex flex-1 items-center gap-2 text-left"
-                    >
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
-                        {i + 1}
-                      </span>
-                      <span className="font-medium text-foreground">{a.sqm} m²</span>
-                      {a.auto && (
-                        <span className="rounded bg-grass/15 px-1.5 py-0.5 text-[10px] font-medium text-grass">
-                          auto
-                        </span>
-                      )}
-                      {a.id === selectedId && (
-                        <span className="text-[10px] text-muted-foreground">· dra i hörnen för att justera</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeRoof(a.id)}
-                      aria-label={`Ta bort takyta ${i + 1}`}
-                      className="rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      Ta bort
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            {anyAuto && (
-              <p className="mt-2 leading-relaxed text-muted-foreground">
-                Vi hämtade byggnadens kontur automatiskt från OpenStreetMap. Dra i hörnen för att
-                justera, eller rita om. Du kan lägga till flera takytor om taket har flera delar.
+        <div className="pointer-events-none absolute inset-x-4 bottom-8 z-1000 flex flex-wrap items-end justify-between gap-2 [&>*]:pointer-events-auto">
+          {mode === "drawing" ? (
+            <>
+              <p className="rounded bg-foreground px-4 py-3 text-base text-white">
+                {cornerCount === 0 ? "Tryck på takets första hörn" : "Tryck på nästa hörn"}
               </p>
-            )}
-          </>
-        ) : (
-          <p className="leading-relaxed text-muted-foreground">
-            Sök en adress så ritar vi byggnadens kontur automatiskt — eller rita taket manuellt.
-            Har taket flera delar kan du lägga till flera ytor.
-          </p>
-        )}
+              {cornerCount >= 3 && (
+                <button type="button" onClick={finishPolygon} className="btn min-h-12 px-5 text-base">
+                  Klar
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {hasRoofs && (
+                <p className="flex min-h-12 items-center rounded bg-foreground px-4 text-base text-white">
+                  {totalSqm} m² markerat
+                </p>
+              )}
+              <button type="button" onClick={startDraw} className={mapButton}>
+                {hasRoofs ? "Lägg till takyta" : "Rita taket själv"}
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {hasRoofs && (
+        <div className="wrap py-4 text-base lg:px-6">
+          <p className="text-muted-foreground">
+            Dra i hörnen för att justera taket.{" "}
+            {anyAuto && "Konturen kommer från OpenStreetMap. "}
+            Panelerna visar ett exempel på placering.
+          </p>
+          <ul className="mt-2">
+            {areas.map((a, i) => (
+              <li key={a.id} className="flex items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setSelected(a.id)}
+                  aria-pressed={a.id === selectedId}
+                  className={`min-h-11 text-left ${a.id === selectedId ? "font-semibold" : ""}`}
+                >
+                  Takyta {i + 1}, {a.sqm} m²
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeRoof(a.id)}
+                  aria-label={`Ta bort takyta ${i + 1}`}
+                  className="min-h-11 text-muted-foreground underline underline-offset-4 hover:text-destructive"
+                >
+                  Ta bort
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
-});
-
-export default RoofMap;
+}

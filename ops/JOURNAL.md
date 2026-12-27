@@ -1140,3 +1140,22 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - deploy: REQUESTED via PR (merge = deploy).
 - metric: page_view ÷ session_start ≈ 1.2 on solceller; lead_step submit vs submit_error vs
   generate_lead tells whether the lead endpoint works. review on: 2026-12-24.
+
+### 2026-12-27 · solceller · CRO (redesign: roof photo, answer first, clearer lead form)
+- data (GA4, Dec 17–23): 24 users started the lead form, 0 finished. No test lead has been sent on
+  the live site yet, so a broken POST /lead is still not ruled out.
+- hypothesis: a calmer, more trustworthy page that says what happens with a lead, shows how the
+  numbers are made and puts the yearly saving first lifts estimate→lead. Requested by Hannes.
+- change: all four pages restyled. Address search on a photo opening, map + estimate after the search,
+  example panels drawn on the visitor's roof, "Så räknar vi" table fed by the calculator's own
+  assumptions, "Vi säljer inga solceller" section. Dropped the "över 180 personer" line and the
+  misleading "Din elkostnad per år" bars. Events unchanged (`roof_estimated`, `lead_step`,
+  `generate_lead`). SEO titles, FAQ schema and section headings kept; only the home H1 changed.
+- fixed on the way: the "Klar" button for hand-drawn roofs never appeared, and tapping it would have
+  left the map in drawing mode.
+- spend: 0 kr (photo is CC BY 4.0, credited in the footer).
+- note: many changes at once, so a lift can't be traced to one of them.
+- build: typecheck + build green, calculator tests green.
+- deploy: REQUESTED via PR (merge = deploy).
+- metric: `generate_lead` users ÷ `roof_estimated` users. Watch GSC clicks (155 per 28 d before).
+  review on: 7 days after deploy (CRO), 4 weeks after deploy (search).
