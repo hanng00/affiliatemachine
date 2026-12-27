@@ -78,22 +78,27 @@ export function RoofCloseUp({ show, alt }: { show: Show; alt: string }) {
 
 /**
  * Photo opening shared by all pages. The site header lies on top of it. The box
- * sits below the photo on phones and on the photo on larger screens.
+ * sits below the photo on phones and on the photo on larger screens. On phones the
+ * photo gives way, so the address field and its button fit on the
+ * first screen, also above the cookie banner that every new visitor gets.
  */
 export function PhotoHero({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="relative z-10">
-      <div className="relative h-[34rem] overflow-hidden bg-foreground md:h-[46rem]">
-        <picture>
-          <source media="(min-width: 48rem)" srcSet={CROPS.desktop.src} />
-          <img src={CROPS.mobil.src} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
-        </picture>
-        <RoofDrawing crop="mobil" show="panels" className="md:hidden" />
-        <RoofDrawing crop="desktop" show="panels" className="hidden md:block" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(13,22,28,.85),rgba(13,22,28,.72)_36%,transparent_60%)] md:bg-[linear-gradient(90deg,rgba(13,22,28,.86),rgba(13,22,28,.74)_32%,rgba(13,22,28,.08)_60%,transparent)]" />
+      <div className="relative h-[clamp(14rem,100svh_-_20.5rem,34rem)] overflow-hidden bg-foreground md:h-[46rem]">
+        {/* On phones the photo hangs from the bottom edge, so the panels show at any height. */}
+        <div className="absolute inset-x-0 bottom-0 aspect-[620/970] translate-y-[9%] md:inset-0 md:aspect-auto md:translate-y-0">
+          <picture>
+            <source media="(min-width: 48rem)" srcSet={CROPS.desktop.src} />
+            <img src={CROPS.mobil.src} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+          </picture>
+          <RoofDrawing crop="mobil" show="panels" className="md:hidden" />
+          <RoofDrawing crop="desktop" show="panels" className="hidden md:block" />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(13,22,28,.88),rgba(13,22,28,.8)_7rem,transparent_12.5rem)] md:bg-[linear-gradient(90deg,rgba(13,22,28,.86),rgba(13,22,28,.74)_32%,rgba(13,22,28,.08)_60%,transparent)]" />
         <div className="absolute inset-x-0 top-0 hidden h-28 bg-linear-to-b from-[rgba(13,22,28,.7)] to-transparent md:block" />
-        <div className="wrap relative pt-24 md:pt-36">
-          <h1 className="max-w-[10em] text-[clamp(2.375rem,5vw,4.5rem)] leading-[1.05] tracking-[-0.03em] text-white">
+        <div className="wrap relative pt-[4.5rem] md:pt-36">
+          <h1 className="text-[clamp(1.75rem,8.6vw,2.75rem)] leading-[1.05] tracking-[-0.03em] text-white md:max-w-[10em] md:text-[clamp(2.375rem,5vw,4.5rem)]">
             {title}
           </h1>
         </div>
