@@ -25,7 +25,8 @@ export const siteConfig = {
   description:
     "Sök din adress, markera taket och se direkt antal paneler, pris efter grönt avdrag, besparing och återbetalningstid. Gratis och utan inloggning.",
 
-  ogImage: "/og-image.png",
+  // Absolute, since link previews ignore relative addresses.
+  ogImage: `https://${registry.domain}/og-image.jpg`,
 
   navigation: [
     { label: "Villa", href: "/villa" },

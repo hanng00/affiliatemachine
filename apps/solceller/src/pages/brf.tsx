@@ -9,7 +9,7 @@ import {
 } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
 import { sources } from "@/config/sources";
-import { Estimate, formatNumber, type RegionId } from "@/components/Estimate";
+import { Estimate, formatNumber, krPerKwh, type RegionId } from "@/components/Estimate";
 import { Faq } from "@/components/Faq";
 import { SourceLink } from "@/components/SourceLink";
 import { LeadCapture } from "@/components/LeadCapture";
@@ -145,7 +145,7 @@ export default function BrfPage() {
             <p className="mt-4 leading-relaxed text-muted-foreground">
               Vi räknar med {formatSek(brfAssumptions.costPerKwp)} per kWp inklusive moms. Som jämförelse anger{" "}
               <SourceLink source={sources.anlaggning} /> ungefär 1 100 000 kr exklusive moms för 100 kW. El ni
-              slipper köpa är värd {formatSek(brfAssumptions.electricityPrice)} per kWh i kalkylen och el ni säljer{" "}
+              slipper köpa är värd {krPerKwh(brfAssumptions.electricityPrice)} i kalkylen och el ni säljer{" "}
               {formatNumber(brfAssumptions.sellPrice * 100)} öre. Elpriserna är våra antaganden.
             </p>
             <p className="mt-4 leading-relaxed text-muted-foreground">

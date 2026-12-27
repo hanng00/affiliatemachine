@@ -4,7 +4,7 @@ import { brfAssumptions as a, calculateSolar, formatSek } from "@affiliate/solar
 import { siteConfig } from "@/config/site";
 import { factsChecked, sources } from "@/config/sources";
 import { ArticleSchema } from "@/components/ArticleSchema";
-import { aboutKwh, aboutSek, formatNumber } from "@/components/Estimate";
+import { aboutKwh, aboutSek, formatNumber, krPerKwh } from "@/components/Estimate";
 import { PhotoHero } from "@/components/RoofPhoto";
 import { SourceLink } from "@/components/SourceLink";
 
@@ -120,9 +120,9 @@ export default function BrfLandingPage() {
               </table>
             </div>
             <p className="mt-3 max-w-[65ch] text-base text-muted-foreground">
-              Uppskattningar för Mellansverige. Vi räknar med {formatNumber(a.electricityPrice)} kr per kWh för el ni
-              slipper köpa och {formatNumber(a.sellPrice * 100)} öre för el ni säljer. Med lägre elpris tar det längre
-              tid innan anläggningen har betalat sig.
+              Uppskattningar för Mellansverige. Vi räknar med {krPerKwh(a.electricityPrice)} för el ni
+              slipper köpa och {formatNumber(a.sellPrice * 100)} öre för el ni säljer. Med högre elpris har
+              anläggningen betalat sig snabbare.
             </p>
           </div>
         </div>

@@ -1186,12 +1186,19 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
   gives full VAT deduction, which Skatteverket limits for housing.
 - hypothesis: one address per page, shorter titles, 2027 content before New Year, answers first and official
   sources next to each claim lift impressions and clicks, also in AI answers. Requested by Hannes.
-- change: all four pages rewritten, tables computed by `domains/solar-calculator`, payback shown for a normal and
-  a cautious electricity price, 404 page, sitemap lastmod, Article markup with the site as publisher.
+- change: all four pages rewritten, tables computed by `domains/solar-calculator`, payback shown for the calculator's and
+  a higher electricity price, 404 page, sitemap lastmod, Article markup with the site as publisher.
   Home H1, lead form and events unchanged.
 - overlaps the redesign + roof mapping bets from the same day, so a lift can't be split between them.
 - spend: 0 kr. build: typecheck + build green; addresses checked with `wrangler pages dev`.
 - deploy: REQUESTED via PR (merge = deploy).
-- open question for Hannes: the calculator values own use at 2.00 kr and sold power at 0.70 kr per kWh, which is
-  on the high side of what we found for 2027. 1.50/0.50 moves a 10 kW payback from 10.7 to 14.5 years.
+- calculator: own use 2.00 → 1.50 kr and sold power 0.70 → 0.50 kr per kWh (villa and BRF), chosen by Hannes on
+  Dec 27. A 10 kW payback goes from 10.7 to 14.5 years and shown savings drop about 26 %, so `roof_estimated`
+  values drop too, and lead rates before and after aren't directly comparable.
 - metric: GSC impressions + clicks on /villa, /brf, /brf/guide. review on: 2027-01-24.
+
+### 2026-12-27 · solceller · brand (favicon, home screen icon, share image)
+- change: favicon redrawn from the new logo, added a home screen icon, and added the share image. The
+  pages pointed at `/og-image.png`, which never existed, with a relative address that link previews ignore.
+- note: the other sites also use a relative `/og-image.png`; not touched here.
+- build: typecheck + build green. spend: 0 kr. deploy: REQUESTED via PR (merge = deploy).

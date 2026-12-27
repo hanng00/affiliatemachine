@@ -4,7 +4,7 @@ import { useTrackActivation } from "@affiliate/analytics";
 import { calculateSolar, defaultAssumptions, formatSek, regions } from "@affiliate/solar-calculator";
 import { siteConfig } from "@/config/site";
 import { sources } from "@/config/sources";
-import { aboutSek, Estimate, formatNumber, type RegionId } from "@/components/Estimate";
+import { aboutSek, Estimate, formatNumber, krPerKwh, type RegionId } from "@/components/Estimate";
 import { Faq } from "@/components/Faq";
 import { LeadCapture } from "@/components/LeadCapture";
 import { RoofCloseUp } from "@/components/RoofPhoto";
@@ -61,7 +61,6 @@ const steps = [
 ] as const;
 
 const a = defaultAssumptions;
-const kr = (n: number) => `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2 })} kr per kWh`;
 /** 24 panels, about 10 kWp: the worked example under grönt avdrag. */
 const example = calculateSolar({ roofAreaSqm: 24 * a.panelAreaSqm, usableShare: 1 });
 const production = regions.map((r) => r.kwhPerKwpYear);
@@ -79,8 +78,8 @@ const assumptionRows = [
     value: `${formatNumber(a.greenDeductionRate * 100)} %, högst ${formatSek(a.greenDeductionMaxPerPerson)} per person och år. Vi räknar på två ägare`,
     source: sources.gronTeknik,
   },
-  { label: "El du slipper köpa", value: kr(a.electricityPrice), source: "Vårt antagande" },
-  { label: "El du säljer", value: kr(a.sellPrice), source: "Vårt antagande" },
+  { label: "El du slipper köpa", value: krPerKwh(a.electricityPrice), source: "Vårt antagande" },
+  { label: "El du säljer", value: krPerKwh(a.sellPrice), source: "Vårt antagande" },
   { label: "Andel el du använder själv", value: `${formatNumber(a.selfConsumptionShare * 100)} %`, source: "Vårt antagande" },
 ];
 

@@ -4,7 +4,7 @@ import { calculateSolar, defaultAssumptions as a, formatSek, regions } from "@af
 import { siteConfig } from "@/config/site";
 import { factsChecked, sources } from "@/config/sources";
 import { ArticleSchema } from "@/components/ArticleSchema";
-import { aboutKwh, aboutSek, formatNumber } from "@/components/Estimate";
+import { aboutKwh, aboutSek, formatNumber, krPerKwh } from "@/components/Estimate";
 import { Faq } from "@/components/Faq";
 import { PhotoHero } from "@/components/RoofPhoto";
 import { SourceLink } from "@/components/SourceLink";
@@ -25,16 +25,16 @@ const sizes = [
 ];
 const typical = sizes[2];
 
-const cautious = { electricityPrice: 1.5, sellPrice: 0.5 };
+const higher = { electricityPrice: 2, sellPrice: 0.7 };
 const payback = regions.map((r) => {
   const local = { ...a, kwhPerKwpYear: r.kwhPerKwpYear };
   return {
     label: r.label,
     ours: system(24, local).paybackYears,
-    cautious: system(24, { ...local, ...cautious }).paybackYears,
+    higher: system(24, { ...local, ...higher }).paybackYears,
   };
 });
-const allYears = payback.flatMap((p) => [p.ours, p.cautious]);
+const allYears = payback.flatMap((p) => [p.ours, p.higher]);
 const paybackRange = `${Math.floor(Math.min(...allYears))}–${Math.ceil(Math.max(...allYears))} år`;
 
 const faqs = [
@@ -171,16 +171,16 @@ export default function VillaLandingPage() {
             </p>
             <p>
               Tabellen visar hur lång tid det tar innan 10 kW har betalat sig, efter grönt avdrag. Kalkylatorn räknar
-              med {formatNumber(a.electricityPrice)} kr för el du slipper köpa och{" "}
-              {formatNumber(a.sellPrice * 100)} öre för el du säljer. Det försiktiga fallet räknar med 1,50 kr och 50
-              öre.
+              med {krPerKwh(a.electricityPrice)} för el du slipper köpa och{" "}
+              {formatNumber(a.sellPrice * 100)} öre för el du säljer. Den andra kolumnen
+              visar {krPerKwh(higher.electricityPrice)} och {formatNumber(higher.sellPrice * 100)} öre.
             </p>
           </div>
           <div className="mt-8 overflow-x-auto">
             <table className="w-full max-w-3xl text-left text-base">
               <thead>
                 <tr className="border-b border-border">
-                  {["Var du bor", "Som i kalkylatorn", "Försiktigt räknat"].map((h) => (
+                  {["Var du bor", "Som i kalkylatorn", "Med högre elpris"].map((h) => (
                     <th key={h} scope="col" className={`${cell} whitespace-normal align-bottom font-semibold`}>{h}</th>
                   ))}
                 </tr>
@@ -190,7 +190,7 @@ export default function VillaLandingPage() {
                   <tr key={p.label}>
                     <th scope="row" className={`${cell} font-medium`}>{p.label}</th>
                     <td className={cell}>{formatNumber(p.ours)} år</td>
-                    <td className={cell}>{formatNumber(p.cautious)} år</td>
+                    <td className={cell}>{formatNumber(p.higher)} år</td>
                   </tr>
                 ))}
               </tbody>
