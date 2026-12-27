@@ -15,12 +15,14 @@ interface RoofToolProps {
   panelCount: (sqm: number) => number;
   roofAreaSqm: number;
   onAreaChange: (sqm: number) => void;
+  /** Count only the sunnier side of the roof until the visitor says otherwise. */
+  oneSideByDefault: boolean;
   /** The estimate, shown once a roof is marked. */
   children: (address: string) => React.ReactNode;
 }
 
 /** Address search on the photo opening; the map and estimate replace it after a search. */
-export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaChange, children }: RoofToolProps) {
+export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaChange, oneSideByDefault, children }: RoofToolProps) {
   const { setOnPhoto } = useOutletContext<LayoutContext>();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -106,7 +108,12 @@ export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaCh
     <section className="grid border-t border-border lg:grid-cols-2">
       <div className="min-w-0">
         <Suspense fallback={<div className="h-[22rem] bg-muted lg:h-[38rem]" />}>
-          <RoofMap target={target} onAreaChange={onAreaChange} panelCount={panelCount} />
+          <RoofMap
+            target={target}
+            onAreaChange={onAreaChange}
+            panelCount={panelCount}
+            oneSideByDefault={oneSideByDefault}
+          />
         </Suspense>
       </div>
       <div className="flex min-w-0 flex-col gap-7 px-5 pb-12 pt-6 lg:px-11 lg:pt-10">
@@ -122,8 +129,8 @@ export function RoofTool({ title, placeholder, panelCount, roofAreaSqm, onAreaCh
           <div className="max-w-md">
             <h2 className="text-[1.625rem] leading-tight">Markera taket</h2>
             <p className="mt-2 text-muted-foreground">
-              Vi ritar konturen åt dig om huset finns i OpenStreetMap. Annars trycker du på Rita taket själv och
-              markerar hörnen ett i taget.
+              Tryck på ditt hus på kartan. Går det inte väljer du Markera taket och drar över det med
+              fingret eller musen. Det behöver inte bli exakt.
             </p>
           </div>
         )}

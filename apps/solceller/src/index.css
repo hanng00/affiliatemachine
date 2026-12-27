@@ -122,8 +122,46 @@ h3 {
   color: var(--color-primary-foreground);
 }
 
+/* The finger that shows how to mark the roof. Runs twice, then steps aside. */
+.gesture-demo {
+  animation: gesture-out 0.3s 5.2s forwards;
+}
+
+.gesture-trail {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.6;
+  stroke-dasharray: 1 2;
+  animation: gesture-trail 2.6s ease-in-out 2 both;
+}
+
+.gesture-hand {
+  offset-path: path("M30 40H115L30 72H115");
+  offset-rotate: 0deg;
+  animation: gesture-hand 2.6s ease-in-out 2 both;
+}
+
+@keyframes gesture-trail {
+  from { stroke-dashoffset: 1; }
+  80%, to { stroke-dashoffset: 0; }
+}
+
+@keyframes gesture-hand {
+  from { offset-distance: 0%; }
+  80%, to { offset-distance: 100%; }
+}
+
+@keyframes gesture-out {
+  to { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .gesture-demo, .gesture-trail, .gesture-hand { animation: none; }
+  .gesture-hand { offset-distance: 100%; }
 }
 
 .leaflet-container {

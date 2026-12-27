@@ -1,7 +1,8 @@
 # App: solceller
 
 > Interactive solar calculator (solkalkylatorn.se): the user types their address,
-> the satellite map zooms to their house, they **draw their roof**, and we instantly
+> the satellite map zooms to their house and **proposes their roof** (tap another house or drag over it to
+> correct it), and we instantly
 > estimate panels, production, savings, payback and grönt avdrag — then hand off to a
 > solceller quote-request lead-gen partner. Static — no Worker.
 
@@ -18,9 +19,10 @@ the only Swedish tool that collapses intent→offer by letting you draw your own
   WebSite + FAQPage JSON-LD) so it ranks without JS. The interactive parts are
   **client-only islands**, lazy-loaded so they never enter the SSR/prerender pass:
   - `components/RoofMap.tsx` — address geocode via `lib/geocode.ts` (Google Places
-    API New, Nominatim fallback) → Leaflet map on Google satellite tiles → `leaflet-draw`
-    polygon/rectangle → `@turf/area` computes the drawn roof area in m². Emits `onAreaChange(sqm)`
-    and sketches example panels in the outline (`layoutPanels` in the domain).
+    API New, Nominatim fallback) → Leaflet map on Google satellite tiles → building
+    outlines from OSM (`lib/buildings.ts`) → proposed house, tap or brush to correct. Emits
+    `onAreaChange(sqm)` with the counted area and sketches example panels in it. Picking the house,
+    halving the roof and turning paint into a roof live in the domain (`roof-outline.ts`).
 - Business math lives in `@affiliate/solar-calculator` (domain), never in the app.
 - Config:
   - `src/config/site.ts` — name/domain/SEO/nav (GA4/GTM empty until provisioned).
@@ -56,6 +58,17 @@ keeps the site safe under the truth guardrail and marknadsföringslagen. Disclos
   for building footprints). Without `VITE_GOOGLE_MAPS_API_KEY` the search falls back to Nominatim.
 
 ## Decision Log
+
+**(2026-12-27): Proposed roof + brush instead of corner drawing; one roof side by default**
+The outline lookup took the first building Overpass listed within 30 m, which is not the nearest. It
+now takes the building the address lies in, else the nearest house. Visitors correct it by tapping a
+house or dragging roughly over (or around) the roof; that snaps to a known building when there is one.
+An existing marking can be extended or erased ("Sudda"), and corrections never snap back. The eraser only
+shows once there is something to erase, and the gesture is demonstrated until the first touch. The copy
+says "markera", never "måla", which reads like a painting service.
+The villa estimate counts the more southern half of the roof, split along its long side, because the
+whole footprint gave a median house 17.6 kWp. BRF still starts with the whole roof, since those are
+often flat. Both can be switched on the map.
 
 **(2026-12-27): Redesign around a roof photo; map loads after the search**
 White and fog surfaces, thin lines, one family (Familjen Grotesk), and orange only on the main

@@ -86,6 +86,7 @@ export default function BrfPage() {
         panelCount={(sqm) => calculateSolar({ roofAreaSqm: sqm, usableShare: USABLE_SHARE }, brfAssumptions).panels}
         roofAreaSqm={result.panels > 0 ? roofAreaSqm : 0}
         onAreaChange={setRoofAreaSqm}
+        oneSideByDefault={false}
       >
         {(address) => (
           <>

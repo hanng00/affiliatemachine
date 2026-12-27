@@ -48,7 +48,7 @@ const steps = [
     show: "outline",
     alt: "Samma tak med ena takhalvan markerad",
     title: "Markera taket",
-    text: "Vi ritar oftast konturen åt dig. Justera hörnen om något blev fel.",
+    text: "Vi föreslår ett tak. Blev det fel trycker du på rätt hus, eller drar över taket för att markera det.",
   },
   {
     show: "panels",
@@ -124,6 +124,7 @@ export default function HomePage() {
         panelCount={(sqm) => calculateSolar({ roofAreaSqm: sqm }).panels}
         roofAreaSqm={result.panels > 0 ? roofAreaSqm : 0}
         onAreaChange={setRoofAreaSqm}
+        oneSideByDefault
       >
         {(address) => (
           <>
@@ -171,8 +172,9 @@ export default function HomePage() {
           <div>
             <h2 className="heading-2">Så räknar vi</h2>
             <p className="mt-4 max-w-[42ch] text-muted-foreground">
-              Kalkylen bygger på ytan du markerar och siffrorna här. Vi räknar med att 70 % av ytan går att
-              använda, och bara med hela paneler.
+              Kalkylen bygger på taket du markerar och siffrorna här. Vi räknar på ena sidan av taket, den som
+              ligger mest åt söder, om du inte väljer hela. Vi antar att 70 % av den ytan går att använda, och
+              räknar bara med hela paneler.
             </p>
           </div>
           <table className="w-full text-left align-top text-base md:text-[1.0625rem]">

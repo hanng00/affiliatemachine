@@ -1159,3 +1159,20 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
 - deploy: REQUESTED via PR (merge = deploy).
 - metric: `generate_lead` users ÷ `roof_estimated` users. Watch GSC clicks (155 per 28 d before).
   review on: 7 days after deploy (CRO), 4 weeks after deploy (search).
+
+### 2026-12-27 · solceller · CRO (roof mapping: right house, one side, brush)
+- data: ran the live picking logic on 6,000 real Swedish houses (OSM outlines via Overture): right house
+  in about 19 %. Median house (122 m²) got 17.6 kWp / 255 000 kr from the whole footprint, against our own
+  "typical 8–10 kWp".
+- hypothesis: an estimate for the right house, at a believable size, and a rough brush instead of placing
+  corners lifts estimate→lead. Brush idea from Hannes.
+- change: proposes the building at the address (else nearest house), tap another house to switch, brush over
+  or around the roof, eraser, animated hint, "Ena sidan / Hela taket" switch. Villa counts half the roof by default, BRF the whole.
+- check: new logic on the same 6,000 houses: 100 % right when the address point is in the middle of the house,
+  95 % at 5 m off, 82 % at 10 m, 57 % at 15 m. How far off real address points are is not measured.
+- note: `roof_estimated` values drop by about half for villas from this deploy; don't read that as a change
+  in traffic. Overlaps the redesign bet above, so a lift can't be split between the two.
+- spend: 0 kr.
+- build: typecheck + build green, domain tests green.
+- deploy: REQUESTED via PR (merge = deploy).
+- metric: `generate_lead` users ÷ `roof_estimated` users. review on: 7 days after deploy.
