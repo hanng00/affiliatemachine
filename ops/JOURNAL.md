@@ -1202,3 +1202,14 @@ Monthly cap: `<SET_SEK>` SEK. ROAS target: revenue ≥ 1.5× spend / 30d.
   pages pointed at `/og-image.png`, which never existed, with a relative address that link previews ignore.
 - note: the other sites also use a relative `/og-image.png`; not touched here.
 - build: typecheck + build green. spend: 0 kr. deploy: REQUESTED via PR (merge = deploy).
+
+### 2026-12-27 · solceller · CRO (address field on the first screen on phones)
+- data: Hannes's screenshot of the live page in an Android browser: the photo filled the screen and only the
+  "Adress" label showed. The cookie banner covers another ~130 px for every new visitor.
+- hypothesis: more visitors start a search when the field and its button show without scrolling.
+- change: on phones the opening photo shrinks with the visible screen height (svh) and the headline is two
+  lines. Larger screens unchanged. All four pages share it.
+- check: field and button visible at 320×454 to 412×732 after the cookie choice, and above the cookie banner from
+  360×590.
+- spend: 0 kr. build: typecheck + build green. deploy: REQUESTED via PR (merge = deploy).
+- metric: `roof_estimated` users ÷ sessions on mobile. review on: 7 days after deploy.
