@@ -116,6 +116,27 @@ app.post("/lead", async (c) => {
   });
 });
 
+// Count a calculated roof and answer with how many different ones the last 30 days had.
+// One expiring key per roof: KV has no atomic counter, and this counts each roof once.
+// The value is a short hash made in the browser (src/lib/roof-count.ts), not an address.
+app.post("/roof", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.roof !== "string" || !/^[0-9a-f]{5}$/.test(body.roof)) {
+    return c.json({ success: false }, 400);
+  }
+  const key = `roof:${body.roof}`;
+  await c.env.LEADS.put(key, "", { expirationTtl: 60 * 60 * 24 * 30 });
+
+  const roofs = new Set([key]);
+  let cursor: string | undefined;
+  do {
+    const page = await c.env.LEADS.list({ prefix: "roof:", cursor });
+    page.keys.forEach((k) => roofs.add(k.name));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return c.json({ count: roofs.size });
+});
+
 // List leads (admin/export). Holds PII (email + address): requires
 // `Authorization: Bearer $LEADS_ADMIN_TOKEN`; disabled entirely when unset.
 app.get("/leads", async (c) => {

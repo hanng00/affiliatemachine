@@ -129,7 +129,7 @@ export default function HomePage() {
         onAreaChange={setRoofAreaSqm}
         oneSideByDefault
       >
-        {(address) => (
+        {(address, roofsCounted) => (
           <>
             <Estimate
               result={result}
@@ -149,6 +149,7 @@ export default function HomePage() {
               netCost={result.netCost}
               region={regionId}
               address={address}
+              roofsCounted={roofsCounted}
               source="villa"
             />
           </>

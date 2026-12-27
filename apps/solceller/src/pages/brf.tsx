@@ -95,7 +95,7 @@ export default function BrfPage() {
         onAreaChange={setRoofAreaSqm}
         oneSideByDefault={false}
       >
-        {(address) => (
+        {(address, roofsCounted) => (
           <>
             <Estimate
               result={result}
@@ -129,6 +129,7 @@ export default function BrfPage() {
               netCost={netCostBrf}
               region={regionId}
               address={address}
+              roofsCounted={roofsCounted}
               source="brf"
             />
           </>
